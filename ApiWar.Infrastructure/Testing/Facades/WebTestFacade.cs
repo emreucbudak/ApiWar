@@ -8,11 +8,11 @@ public sealed class WebTestFacade : ITestFacade
     {
         return selectedOption switch
         {
-            "Form" => FormAsync(),
-            "Login" => LoginAsync(),
-            "Input" => InputAsync(),
-            "Session" => SessionAsync(),
-            "SQL Injection" => SqlInjectionAsync(),
+            "form" => FormAsync(),
+            "login" => LoginAsync(),
+            "input" => InputAsync(),
+            "session" => SessionAsync(),
+            "sql injection" => SqlInjectionAsync(),
             _ => throw new ArgumentException("Invalid web test option.", nameof(selectedOption)),
         };
     }
