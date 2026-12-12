@@ -8,10 +8,10 @@ public sealed class ApiTestFacade : ITestFacade
     {
         return selectedOption switch
         {
-            "Authentication" => AuthenticationAsync(),
-            "Load" => LoadAsync(),
-            "Rate Limit" => RateLimitAsync(),
-            "Endpoint" => EndpointAsync(),
+            "authentication" => AuthenticationAsync(),
+            "load" => LoadAsync(),
+            "rate limit" => RateLimitAsync(),
+            "endpoint" => EndpointAsync(),
             _ => throw new ArgumentException("Invalid API test option.", nameof(selectedOption)),
         };
     }

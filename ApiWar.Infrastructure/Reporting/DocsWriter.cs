@@ -4,7 +4,8 @@ namespace ApiWar.Infrastructure.Reporting;
 
 public sealed class DocsWriter : IDocsWriter
 {
-    public void WriteReport()
+    public Task WriteReport()
     {
+        return Task.CompletedTask;
     }
 }
