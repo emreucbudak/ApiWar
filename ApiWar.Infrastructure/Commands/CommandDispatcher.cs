@@ -4,8 +4,6 @@ namespace ApiWar.Infrastructure.Commands;
 
 public sealed class CommandDispatcher : ICommandDispatcher
 {
-    private bool _isStarted = false;
-
     public string Run(string input)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(input);
@@ -16,20 +14,9 @@ public sealed class CommandDispatcher : ICommandDispatcher
 
         return command switch
         {
-            "/başlat" => Start(),
             "/yardım" => Help(parameter),
             _ => string.Empty,
         };
-    }
-
-    private string Start()
-    {
-        if (!_isStarted)
-        {
-            _isStarted = true;
-        }
-
-        return "Araç başarıyla başlatıldı. Testlere başlayabilirsiniz.";
     }
 
     private string Help(string parameter)

@@ -4,16 +4,6 @@ namespace ApiWar.Infrastructure.Testing.Facades;
 
 public sealed class ApiTestFacade : ITestFacade
 {
-    private static readonly IReadOnlyList<string> Options =
-    [
-        "Authentication",
-        "Load",
-        "Rate Limit",
-        "Endpoint",
-    ];
-
-    public IReadOnlyList<string> GetOptions() => Options;
-
     public Task ExecuteAsync(string selectedOption)
     {
         return selectedOption switch

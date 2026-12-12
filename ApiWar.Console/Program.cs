@@ -33,23 +33,42 @@ AnsiConsole.Write(
 
 AnsiConsole.WriteLine();
 
+var menu = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+{
+    ["api"] = ["Authentication", "Load", "Rate Limit", "Endpoint"],
+    ["web"] = ["Form", "Login", "Input", "Session", "SQL Injection"],
+};
+
+foreach (var (type, options) in menu)
+{
+    AnsiConsole.MarkupLine($"[bold deepskyblue1]/{type}[/]  {string.Join(" | ", options)}");
+}
+
+AnsiConsole.MarkupLine("[dim]Örnek giriş: /api Endpoint[/]");
+
 while (true)
 {
-    var selectedTestType = AnsiConsole.Prompt(
-        new SelectionPrompt<string>()
-            .Title("[bold deepskyblue1]➜[/] ")
-            .HighlightStyle(new Style(Color.DeepSkyBlue1))
-            .AddChoices("API", "Web"));
+    AnsiConsole.Markup("[bold deepskyblue1]ApiWar ➜[/] ");
+    var input = Console.ReadLine();
+    if (input is null)
+        break;
 
-    var testType = selectedTestType == "API" ? "api" : "web";
-    var facade = testFacadeFactory.Create(testType);
-    var options = facade.GetOptions();
+    var parts = input.Trim().Split(' ', 2, StringSplitOptions.TrimEntries);
+    if (parts.Length != 2 || !parts[0].StartsWith('/') ||
+        !menu.TryGetValue(parts[0][1..], out var options))
+    {
+        AnsiConsole.MarkupLine("[yellow]Geçersiz giriş. Örnek: /api Endpoint[/]");
+        continue;
+    }
 
-    var selectedOption = AnsiConsole.Prompt(
-        new SelectionPrompt<string>()
-            .Title("[bold deepskyblue1]➜[/] ")
-            .HighlightStyle(new Style(Color.DeepSkyBlue1))
-            .AddChoices(options));
+    var selectedOption = options.FirstOrDefault(option =>
+        option.Equals(parts[1], StringComparison.OrdinalIgnoreCase));
+    if (selectedOption is null)
+    {
+        AnsiConsole.MarkupLine("[yellow]Geçersiz seçenek.[/]");
+        continue;
+    }
 
+    var facade = testFacadeFactory.Create(parts[0][1..]);
     await facade.ExecuteAsync(selectedOption);
 }

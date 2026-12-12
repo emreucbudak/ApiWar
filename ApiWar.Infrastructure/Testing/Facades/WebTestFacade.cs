@@ -4,17 +4,6 @@ namespace ApiWar.Infrastructure.Testing.Facades;
 
 public sealed class WebTestFacade : ITestFacade
 {
-    private static readonly IReadOnlyList<string> Options =
-    [
-        "Form",
-        "Login",
-        "Input",
-        "Session",
-        "SQL Injection",
-    ];
-
-    public IReadOnlyList<string> GetOptions() => Options;
-
     public Task ExecuteAsync(string selectedOption)
     {
         return selectedOption switch
