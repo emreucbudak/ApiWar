@@ -1,6 +1,13 @@
-﻿using ApiWar.Infrastructure.Commands;
+﻿using ApiWar.Application.Proxy;
+using ApiWar.Infrastructure.Commands;
+using ApiWar.Infrastructure.Proxy;
 using ApiWar.Infrastructure.Testing.Factories;
+using Microsoft.Extensions.DependencyInjection;
 using Spectre.Console;
+
+var services = new ServiceCollection();
+services.AddSingleton<IProxyRotatorService, ProxyRotatorService>();
+using var serviceProvider = services.BuildServiceProvider();
 
 var dispatcher = new CommandDispatcher(new TestFacadeFactory());
 
