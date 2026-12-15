@@ -2,7 +2,7 @@ using ProxyModel = ApiWar.Domain.Models.Proxy;
 
 namespace ApiWar.Application.Contexts;
 
-public static class ApplicationContext
+public static class ProxyContext
 {
     private static IReadOnlyList<ProxyModel>? _proxies;
 
