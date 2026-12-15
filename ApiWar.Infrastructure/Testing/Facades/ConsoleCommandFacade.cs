@@ -6,6 +6,9 @@ public sealed class ConsoleCommandFacade : ITestFacade
 {
     public Task<string> ExecuteAsync(string command, string parameter)
     {
+        if (!string.IsNullOrWhiteSpace(parameter))
+            return Task.FromResult("Bu komut parametre kabul etmiyor.");
+
         return Task.FromResult(command switch
         {
             "yardim" => Help(),
