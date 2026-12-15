@@ -4,9 +4,15 @@ namespace ApiWar.Infrastructure.Testing.Facades;
 
 public sealed class ConsoleCommandFacade : ITestFacade
 {
-    public Task ExecuteAsync(string selectedOption)
+    public Task<string> ExecuteAsync(string command, string parameter)
     {
-        return Task.CompletedTask;
+        return Task.FromResult(command switch
+        {
+            "yardim" => Help(),
+            "nasilkullanilir" => HowToUse(),
+            "neyapar" => WhatDoesItDo(),
+            _ => throw new ArgumentException("Invalid console command.", nameof(command)),
+        });
     }
 
     public string Help()

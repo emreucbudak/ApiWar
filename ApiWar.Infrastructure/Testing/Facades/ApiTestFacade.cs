@@ -4,16 +4,22 @@ namespace ApiWar.Infrastructure.Testing.Facades;
 
 public sealed class ApiTestFacade : ITestFacade
 {
-    public Task ExecuteAsync(string selectedOption)
+    public async Task<string> ExecuteAsync(string command, string parameter)
     {
-        return selectedOption switch
+        var task = parameter.ToLowerInvariant() switch
         {
             "authentication" => AuthenticationAsync(),
             "load" => LoadAsync(),
             "rate limit" => RateLimitAsync(),
             "endpoint" => EndpointAsync(),
-            _ => throw new ArgumentException("Invalid API test option.", nameof(selectedOption)),
+            _ => null,
         };
+
+        if (task is null)
+            return "Geçersiz seçenek.";
+
+        await task;
+        return string.Empty;
     }
 
     public async Task AuthenticationAsync()
