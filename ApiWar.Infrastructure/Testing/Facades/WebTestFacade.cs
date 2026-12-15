@@ -6,6 +6,9 @@ public sealed class WebTestFacade : ITestFacade
 {
     public async Task<string> ExecuteAsync(string command, string parameter)
     {
+        if (string.IsNullOrWhiteSpace(parameter))
+            return $"/{command} için bir seçenek belirtin.";
+
         var task = parameter.ToLowerInvariant() switch
         {
             "form" => FormAsync(),
