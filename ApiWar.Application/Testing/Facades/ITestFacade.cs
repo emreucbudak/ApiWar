@@ -2,5 +2,5 @@ namespace ApiWar.Application.Testing.Facades;
 
 public interface ITestFacade
 {
-    Task ExecuteAsync(string selectedOption);
+    Task<string> ExecuteAsync(string command, string parameter);
 }

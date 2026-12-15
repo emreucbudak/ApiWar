@@ -4,17 +4,23 @@ namespace ApiWar.Infrastructure.Testing.Facades;
 
 public sealed class WebTestFacade : ITestFacade
 {
-    public Task ExecuteAsync(string selectedOption)
+    public async Task<string> ExecuteAsync(string command, string parameter)
     {
-        return selectedOption switch
+        var task = parameter.ToLowerInvariant() switch
         {
             "form" => FormAsync(),
             "login" => LoginAsync(),
             "input" => InputAsync(),
             "session" => SessionAsync(),
             "sql injection" => SqlInjectionAsync(),
-            _ => throw new ArgumentException("Invalid web test option.", nameof(selectedOption)),
+            _ => null,
         };
+
+        if (task is null)
+            return "Geçersiz seçenek.";
+
+        await task;
+        return string.Empty;
     }
 
     public async Task FormAsync()

@@ -1,4 +1,8 @@
-﻿using Spectre.Console;
+﻿using ApiWar.Infrastructure.Commands;
+using ApiWar.Infrastructure.Testing.Factories;
+using Spectre.Console;
+
+var dispatcher = new CommandDispatcher(new TestFacadeFactory());
 
 AnsiConsole.WriteLine();
 
@@ -34,4 +38,8 @@ while (true)
     var input = Console.ReadLine();
     if (input is null)
         break;
+
+    var result = await dispatcher.RunAsync(input);
+    if (result.Length > 0)
+        AnsiConsole.WriteLine(result);
 }
