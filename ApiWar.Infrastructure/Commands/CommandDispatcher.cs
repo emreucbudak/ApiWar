@@ -10,6 +10,7 @@ public sealed class CommandDispatcher(ITestFacadeFactory factory) : ICommandDisp
         ["yardim"] = "console",
         ["nasilkullanilir"] = "console",
         ["neyapar"] = "console",
+        ["proxyyukle"] = "console",
         ["api"] = "api",
         ["web"] = "web",
     };
