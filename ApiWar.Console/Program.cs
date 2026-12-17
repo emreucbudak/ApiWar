@@ -1,4 +1,5 @@
 ﻿using ApiWar.Application.Proxy;
+using ApiWar.Console.Commands;
 using ApiWar.Infrastructure.Commands;
 using ApiWar.Infrastructure.Proxy;
 using ApiWar.Infrastructure.Testing.Factories;
@@ -9,7 +10,10 @@ var services = new ServiceCollection();
 services.AddSingleton<IProxyRotatorService, ProxyRotatorService>();
 using var serviceProvider = services.BuildServiceProvider();
 
-var dispatcher = new CommandDispatcher(new TestFacadeFactory());
+var router = new CommandRouter(
+    new TestFacadeFactory(),
+    new ConsoleCommandDispatcher(),
+    new ProxyCommandDispatcher());
 
 AnsiConsole.WriteLine();
 
@@ -46,7 +50,7 @@ while (true)
     if (input is null)
         break;
 
-    var result = await dispatcher.RunAsync(input);
+    var result = await router.RouteAsync(input);
     if (result.Length > 0)
         AnsiConsole.WriteLine(result);
 }

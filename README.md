@@ -42,7 +42,7 @@ The interactive console interface, test selection menus, factory, and facade str
 - Factory-based test facade creation
 - Shared test execution contracts
 - Separate Application, Infrastructure, and Console projects
-- Initial command dispatcher
+- Command router
 - Reporting and proxy service contracts with placeholder implementations
 
 ### Planned capabilities
@@ -110,7 +110,7 @@ flowchart TB
     subgraph Application["ApiWar.Application"]
         FacadeContract
         FactoryContract
-        CommandContract["ICommandDispatcher"]
+        CommandContract["ICommandRouter"]
         ReportContract["IDocsWriter"]
         ProxyContract["IProxyRotatorService"]
     end
@@ -119,12 +119,12 @@ flowchart TB
         Factory
         Api
         Web
-        Dispatcher["CommandDispatcher"]
+        Router["CommandRouter"]
         Reports["DocsWriter<br/>Placeholder"]
         Proxy["ProxyRotatorService<br/>Placeholder"]
     end
 
-    Dispatcher -. "implements" .-> CommandContract
+    Router -. "implements" .-> CommandContract
     Reports -. "implements" .-> ReportContract
     Proxy -. "implements" .-> ProxyContract
 ```
@@ -170,7 +170,7 @@ flowchart TB
 ApiWar/
 ├── ApiWar.Application/
 │   ├── Commands/
-│   │   └── ICommandDispatcher.cs
+│   │   └── ICommandRouter.cs
 │   ├── Proxy/
 │   │   └── IProxyRotatorService.cs
 │   ├── Reporting/
@@ -184,7 +184,7 @@ ApiWar/
 │
 ├── ApiWar.Infrastructure/
 │   ├── Commands/
-│   │   └── CommandDispatcher.cs
+│   │   └── CommandRouter.cs
 │   ├── Proxy/
 │   │   └── ProxyRotatorService.cs
 │   ├── Reporting/

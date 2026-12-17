@@ -14,7 +14,6 @@ public sealed class TestFacadeFactory : ITestFacadeFactory
         {
             "api" => new ApiTestFacade(),
             "web" => new WebTestFacade(),
-            "console" => new ConsoleCommandFacade(),
             _ => throw new ArgumentException("Invalid test type.", nameof(testType)),
         };
     }
