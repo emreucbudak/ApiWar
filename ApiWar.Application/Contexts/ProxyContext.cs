@@ -17,4 +17,9 @@ public static class ProxyContext
 
         _proxies = new List<ProxyModel>(proxies).AsReadOnly();
     }
+
+    public static void ClearProxies()
+    {
+        _proxies = null;
+    }
 }
