@@ -1,4 +1,6 @@
-﻿using ApiWar.Application.Proxy;
+﻿using ApiWar.Application.Commands;
+using ApiWar.Application.Proxy;
+using ApiWar.Application.Testing.Factories;
 using ApiWar.Console.Commands;
 using ApiWar.Infrastructure.Commands;
 using ApiWar.Infrastructure.Proxy;
@@ -8,12 +10,13 @@ using Spectre.Console;
 
 var services = new ServiceCollection();
 services.AddSingleton<IProxyRotatorService, ProxyRotatorService>();
-using var serviceProvider = services.BuildServiceProvider();
+services.AddSingleton<ICommandRouter, CommandRouter>();
+services.AddSingleton<IConsoleCommandDispatcher, ConsoleCommandDispatcher>();
+services.AddSingleton<IProxyCommandDispatcher, ProxyCommandDispatcher>();
+services.AddSingleton<ITestFacadeFactory, TestFacadeFactory>();
 
-var router = new CommandRouter(
-    new TestFacadeFactory(),
-    new ConsoleCommandDispatcher(),
-    new ProxyCommandDispatcher());
+using var serviceProvider = services.BuildServiceProvider();
+var router = serviceProvider.GetRequiredService<ICommandRouter>();
 
 AnsiConsole.WriteLine();
 
