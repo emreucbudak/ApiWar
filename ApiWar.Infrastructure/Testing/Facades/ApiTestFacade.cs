@@ -14,7 +14,8 @@ public sealed class ApiTestFacade : ITestFacade
             "authentication" => AuthenticationAsync(),
             "load" => LoadAsync(),
             "rate limit" => RateLimitAsync(),
-            "endpoint" => EndpointAsync(),
+            _ when parameter.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var option, var address, var method]
+                && option.Equals("endpoint", StringComparison.OrdinalIgnoreCase) => EndpointAsync(address, method),
             _ => null,
         };
 
@@ -37,7 +38,16 @@ public sealed class ApiTestFacade : ITestFacade
     {
     }
 
-    public async Task EndpointAsync()
+    public async Task EndpointAsync(string address, string method, Dictionary<string, string>? bodyParameters = null)
     {
+        try
+        {
+            using var client = new HttpClient();
+            using var request = new HttpRequestMessage(new HttpMethod(method), address);
+        }
+        catch
+        {
+            throw;
+        }
     }
 }
