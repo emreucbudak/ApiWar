@@ -22,7 +22,7 @@ ApiWar is being developed to evaluate authentication, access control, resilience
 
 **ApiWar** is a .NET command-line project for testing APIs and web applications.
 
-The project aims to turn common security and resilience checks into configurable, repeatable scenarios. Its intended scope includes authentication, authorization, rate limiting, endpoint behavior, form handling, session management, and input validation.
+The project aims to turn common security and resilience checks into configurable, repeatable scenarios. Its intended scope includes authentication, authorization, rate limiting, endpoint behavior, session management, and input validation.
 
 The solution uses **.NET 10**, **C#**, and **Spectre.Console**. Its four projects separate the console, application contracts, domain models, and infrastructure.
 
@@ -32,7 +32,7 @@ The solution uses **.NET 10**, **C#**, and **Spectre.Console**. Its four project
 
 ## Project status
 
-ApiWar is in **early development**. **Endpoint** is the first implemented test. The console recognizes eight other test categories and routes them to empty methods.
+ApiWar is in **early development**. **Endpoint** is the first implemented test. The console recognizes seven other test categories and routes them to empty methods.
 
 | Feature | Current behavior |
 |---|---|
@@ -71,7 +71,6 @@ The method returns an [`EndpointResponseDto`](ApiWar.Application/Dtos/EndpointRe
 
 | Category | Scope | Status |
 |---|---|---|
-| **Form** | Evaluate form submission and validation | Planned |
 | **Login** | Evaluate login responses and workflows | Planned |
 | **Input** | Check how applications handle missing or malformed input | Planned |
 | **Session** | Evaluate session handling and lifecycle | Planned |
@@ -142,8 +141,7 @@ ApiWar/
 │   ├── Contexts/
 │   │   └── ProxyContext.cs
 │   ├── Dtos/
-│   │   ├── EndpointResponseDto.cs
-│   │   └── FormResponseDto.cs
+│   │   └── EndpointResponseDto.cs
 │   ├── Proxy/
 │   │   ├── IProxyCommandService.cs
 │   │   └── IProxyRotatorService.cs

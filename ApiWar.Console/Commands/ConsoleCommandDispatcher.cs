@@ -45,7 +45,7 @@ public sealed class ConsoleCommandDispatcher : IConsoleCommandDispatcher
             /web <seçenek>  Web sitesi testini seçer.
 
             Komut ile seçenek arasına bir boşluk koyun.
-            Örneğin, form testini seçmek için /web form yazın.
+            Örneğin, girdi testini seçmek için /web input yazın.
             """;
     }
 
@@ -53,7 +53,7 @@ public sealed class ConsoleCommandDispatcher : IConsoleCommandDispatcher
     {
         return """
             ApiWar, web siteleri ve API'ler için geliştirilen bir konsol aracıdır.
-            Amacı, izinli testlerde web formlarının kullanıcı girdilerini nasıl
+            Amacı, izinli testlerde web sitelerinin kullanıcı girdilerini nasıl
             işlediğini ve API'lerin isteklere nasıl yanıt verdiğini incelemektir.
             """;
     }
