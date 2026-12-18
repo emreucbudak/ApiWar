@@ -12,7 +12,7 @@ var services = new ServiceCollection();
 services.AddSingleton<IProxyRotatorService, ProxyRotatorService>();
 services.AddSingleton<ICommandRouter, CommandRouter>();
 services.AddSingleton<IConsoleCommandDispatcher, ConsoleCommandDispatcher>();
-services.AddSingleton<IProxyCommandDispatcher, ProxyCommandDispatcher>();
+services.AddSingleton<IProxyCommandService, ProxyCommandService>();
 services.AddSingleton<ITestFacadeFactory, TestFacadeFactory>();
 
 using var serviceProvider = services.BuildServiceProvider();

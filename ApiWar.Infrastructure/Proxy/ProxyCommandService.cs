@@ -1,31 +1,18 @@
-using ApiWar.Application.Commands;
 using ApiWar.Application.Contexts;
+using ApiWar.Application.Proxy;
 using ProxyModel = ApiWar.Domain.Models.Proxy;
 
-namespace ApiWar.Infrastructure.Commands;
+namespace ApiWar.Infrastructure.Proxy;
 
-public sealed class ProxyCommandDispatcher : IProxyCommandDispatcher
+public sealed class ProxyCommandService : IProxyCommandService
 {
-    public Task<string> DispatchAsync(string command, string parameter)
+    public string ClearProxies()
     {
-        return command switch
-        {
-            "proxyyukle" => LoadProxiesAsync(parameter),
-            "proxytemizle" => Task.FromResult(ClearProxies(parameter)),
-            _ => throw new ArgumentException("Invalid proxy command.", nameof(command)),
-        };
-    }
-
-    private static string ClearProxies(string parameter)
-    {
-        if (!string.IsNullOrWhiteSpace(parameter))
-            return "Bu komut parametre kabul etmiyor.";
-
         ProxyContext.ClearProxies();
         return "Proxy listesi temizlendi.";
     }
 
-    private static async Task<string> LoadProxiesAsync(string parameter)
+    public async Task<string> LoadProxiesAsync(string parameter)
     {
         var path = parameter.Trim().Trim('"');
         if (string.IsNullOrWhiteSpace(path))

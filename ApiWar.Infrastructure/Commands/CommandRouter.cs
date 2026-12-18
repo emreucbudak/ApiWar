@@ -1,4 +1,5 @@
 using ApiWar.Application.Commands;
+using ApiWar.Application.Proxy;
 using ApiWar.Application.Testing.Factories;
 
 namespace ApiWar.Infrastructure.Commands;
@@ -6,15 +7,15 @@ namespace ApiWar.Infrastructure.Commands;
 public sealed class CommandRouter(
     ITestFacadeFactory factory,
     IConsoleCommandDispatcher consoleDispatcher,
-    IProxyCommandDispatcher proxyDispatcher) : ICommandRouter
+    IProxyCommandService proxyCommandService) : ICommandRouter
 {
     private static readonly Dictionary<string, string> CommandRoutes = new()
     {
         ["yardim"] = "console",
         ["nasilkullanilir"] = "console",
         ["neyapar"] = "console",
-        ["proxyyukle"] = "proxy",
-        ["proxytemizle"] = "proxy",
+        ["proxyyukle"] = "proxyyukle",
+        ["proxytemizle"] = "proxytemizle",
         ["api"] = "api",
         ["web"] = "web",
     };
@@ -35,7 +36,8 @@ public sealed class CommandRouter(
         return route switch
         {
             "console" => consoleDispatcher.Dispatch(command, parameter),
-            "proxy" => await proxyDispatcher.DispatchAsync(command, parameter),
+            "proxyyukle" => await proxyCommandService.LoadProxiesAsync(parameter),
+            "proxytemizle" => proxyCommandService.ClearProxies(),
             _ => await factory.Create(route).ExecuteAsync(command, parameter),
         };
     }
