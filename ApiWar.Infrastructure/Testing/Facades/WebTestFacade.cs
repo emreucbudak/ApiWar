@@ -11,7 +11,6 @@ public sealed class WebTestFacade : ITestFacade
 
         var task = parameter.ToLowerInvariant() switch
         {
-            "form" => FormAsync(),
             "login" => LoginAsync(),
             "input" => InputAsync(),
             "session" => SessionAsync(),
@@ -24,10 +23,6 @@ public sealed class WebTestFacade : ITestFacade
 
         await task;
         return string.Empty;
-    }
-
-    public async Task FormAsync()
-    {
     }
 
     public async Task LoginAsync()
