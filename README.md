@@ -24,43 +24,22 @@ ApiWar is being developed to evaluate authentication, access control, resilience
 
 The project aims to turn common security and resilience checks into configurable, repeatable scenarios. Its intended scope includes authentication, authorization, rate limiting, endpoint behavior, form handling, session management, and input validation.
 
-It is built with **.NET 10**, **C#**, and **Spectre.Console**, with separate projects for application contracts, infrastructure implementations, and the console interface.
+The solution uses **.NET 10**, **C#**, and **Spectre.Console**. Its four projects separate the console, application contracts, domain models, and infrastructure.
+
+[Getting started](#getting-started) · [Console commands](#interactive-usage) · [Test categories](#test-categories) · [Architecture](#architecture) · [Roadmap](#roadmap)
 
 ---
 
 ## Project status
 
-ApiWar is currently in **early development**.
+ApiWar is in **early development**. **Endpoint** is the first implemented test. The console recognizes eight other test categories and routes them to empty methods.
 
-The interactive console interface, test selection menus, factory, and facade structure are implemented. Test execution methods are currently placeholders.
-
-### Currently implemented
-
-- Styled terminal interface with Spectre.Console
-- API and Web test selection
-- Category menus for both test types
-- Factory-based test facade creation
-- Shared test execution contracts
-- Separate Application, Infrastructure, and Console projects
-- Command router
-- Reporting and proxy service contracts with placeholder implementations
-
-### Planned capabilities
-
-- HTTP request execution
-- Target and endpoint configuration
-- Authentication and authorization scenarios
-- Load and rate limit testing
-- Response comparison and analysis
-- Web form, login, input, and session checks
-- Controlled injection checks
-- OpenAPI document import
-- Structured reports
-- Sensitive value masking
-- Configurable execution limits
-- Automated tests
-
-Selecting a test category currently invokes its placeholder method and returns to the main selection flow.
+| Feature | Current behavior |
+|---|---|
+| Console | Accepts slash commands at the `ApiWar =>` prompt and displays help in Turkish. |
+| Endpoint | Sends an HTTP request, measures elapsed time, and returns an `EndpointResponseDto`. |
+| Local proxy list | Loads and clears an in-memory list. A separate service selects entries in sequence. Endpoint requests do not use this list. |
+| Reporting | `IDocsWriter` defines the contract. `DocsWriter` does not generate reports yet. |
 
 ---
 
@@ -68,84 +47,71 @@ Selecting a test category currently invokes its placeholder method and returns t
 
 ### API testing
 
-The API menu contains the following categories:
-
-| Category | Intended scope | Status |
+| Category | Scope | Status |
 |---|---|---|
-| **Authentication** | Evaluate authentication behavior with different credentials and token conditions | Menu available; execution pending |
-| **Load** | Measure response behavior under configurable request volume and concurrency | Menu available; execution pending |
-| **Rate Limit** | Evaluate request throttling and rate limit responses | Menu available; execution pending |
-| **Endpoint** | Check endpoint responses, methods, and expected behavior | Menu available; execution pending |
+| **Endpoint** | Send an HTTP request and collect response details | **Implemented** |
+| **Authentication** | Evaluate authentication behavior | Planned |
+| **Load** | Measure response behavior under load | Planned |
+| **Rate Limit** | Evaluate throttling responses | Planned |
+
+#### Endpoint response
+
+[`ApiTestFacade.EndpointAsync`](ApiWar.Infrastructure/Testing/Facades/ApiTestFacade.cs) accepts a full URL, an HTTP method, and an optional dictionary of string values. When supplied, the dictionary becomes the JSON request body. The console passes only the URL and method.
+
+The method returns an [`EndpointResponseDto`](ApiWar.Application/Dtos/EndpointResponseDto.cs) for HTTP responses, including 4xx and 5xx responses.
+
+| Fields | Meaning |
+|---|---|
+| `Address`, `Method` | URL and HTTP method supplied by the caller |
+| `StatusCode`, `IsSuccessStatusCode` | Numeric HTTP status and whether it is in the 200–299 range |
+| `ResponseTimeMs` | Elapsed time in milliseconds for `SendAsync`, including response buffering |
+| `ContentType`, `ResponseBody` | Content-Type header when present and the response body as text |
 
 ### Web testing
 
-The Web menu contains the following categories:
-
-| Category | Intended scope | Status |
+| Category | Scope | Status |
 |---|---|---|
-| **Form** | Evaluate form submission and validation behavior | Menu available; execution pending |
-| **Login** | Evaluate login responses and authentication workflows | Menu available; execution pending |
-| **Input** | Check handling of missing, malformed, and unexpected input | Menu available; execution pending |
-| **Session** | Evaluate session handling and lifecycle behavior | Menu available; execution pending |
-| **SQL Injection** | Check for potential injection indicators using controlled inputs | Menu available; execution pending |
+| **Form** | Evaluate form submission and validation | Planned |
+| **Login** | Evaluate login responses and workflows | Planned |
+| **Input** | Check how applications handle missing or malformed input | Planned |
+| **Session** | Evaluate session handling and lifecycle | Planned |
+| **SQL Injection** | Check input handling in authorized test environments | Planned |
 
 ---
 
 ## Architecture
 
-ApiWar separates terminal interaction, application contracts, and technical implementations.
+[`Program.cs`](ApiWar.Console/Program.cs) registers the router, console dispatcher, proxy services, and test facade factory as singletons using Microsoft.Extensions.DependencyInjection. It resolves `ICommandRouter` once before entering the input loop.
 
 ```mermaid
-flowchart TB
-    User["User"] --> Console["ApiWar.Console<br/>Spectre.Console Interface"]
-    Console --> Factory["TestFacadeFactory"]
-
-    Factory --> Api["ApiTestFacade"]
-    Factory --> Web["WebTestFacade"]
-
-    Api -. "implements" .-> FacadeContract["ITestFacade"]
-    Web -. "implements" .-> FacadeContract
-    Factory -. "implements" .-> FactoryContract["ITestFacadeFactory"]
-
-    subgraph Application["ApiWar.Application"]
-        FacadeContract
-        FactoryContract
-        CommandContract["ICommandRouter"]
-        ReportContract["IDocsWriter"]
-        ProxyContract["IProxyRotatorService"]
-    end
-
-    subgraph Infrastructure["ApiWar.Infrastructure"]
-        Factory
-        Api
-        Web
-        Router["CommandRouter"]
-        Reports["DocsWriter<br/>Placeholder"]
-        Proxy["ProxyRotatorService<br/>Placeholder"]
-    end
-
-    Router -. "implements" .-> CommandContract
-    Reports -. "implements" .-> ReportContract
-    Proxy -. "implements" .-> ProxyContract
+flowchart TD
+    Prompt["ApiWar.Console"] --> Router["CommandRouter"]
+    Router -->|Help and usage| Dispatcher["ConsoleCommandDispatcher"]
+    Router -->|Local list commands| Service["ProxyCommandService"]
+    Router -->|API and Web commands| Factory["TestFacadeFactory"]
+    Factory -->|api| Api["ApiTestFacade"]
+    Factory -->|web| Web["WebTestFacade"]
+    Api -->|EndpointAsync| Response["EndpointResponseDto"]
+    Service -->|Loads or clears| Context["ProxyContext"]
+    Rotator["ProxyRotatorService"] -->|Reads| Context
 ```
 
 ### Project responsibilities
 
 | Project | Responsibility |
 |---|---|
-| **ApiWar.Console** | Application entry point, terminal presentation, interactive test selection |
-| **ApiWar.Application** | Contracts for test facades, factory creation, commands, reporting, and proxy services |
-| **ApiWar.Infrastructure** | Concrete implementations of application contracts and test category dispatching |
+| **ApiWar.Console** | Registers dependencies, reads commands, handles help text, and prints results |
+| **ApiWar.Application** | Defines interfaces, response DTOs, and the in-memory `ProxyContext` |
+| **ApiWar.Domain** | Defines domain models, including `Proxy` |
+| **ApiWar.Infrastructure** | Implements routing, the test factory and facades, proxy services, and the reporting stub |
 
 ### Execution flow
 
-1. The console displays the application banner.
-2. The user selects **API** or **Web**.
-3. `TestFacadeFactory` creates the matching facade.
-4. The facade provides its available test categories.
-5. The user selects a category.
-6. The console invokes `ExecuteAsync` on the selected facade.
-7. The application returns to the main selection menu.
+1. The console reads a line and calls `ICommandRouter.RouteAsync`.
+2. [`CommandRouter`](ApiWar.Infrastructure/Commands/CommandRouter.cs) separates the command from its parameters and looks up the route.
+3. Help commands go to `ConsoleCommandDispatcher`. Local list commands go directly to `ProxyCommandService`.
+4. For `/api` and `/web`, `TestFacadeFactory` creates the matching facade. Its `ExecuteAsync` method selects the test and validates the input.
+5. The console prints any nonempty message returned by the router and displays the prompt again.
 
 ---
 
@@ -157,9 +123,10 @@ flowchart TB
 | **Language** | C# |
 | **Application type** | Interactive console application |
 | **Terminal interface** | Spectre.Console 0.57.2 |
+| **Dependency injection** | Microsoft.Extensions.DependencyInjection 10.0.16 |
 | **Architecture** | Layered project structure |
 | **Design patterns** | Factory, Facade |
-| **Execution contracts** | Task-based asynchronous methods |
+| **Execution contracts** | Synchronous console commands and asynchronous routing, file reads, and HTTP requests |
 | **Solution format** | `.slnx` |
 
 ---
@@ -170,8 +137,15 @@ flowchart TB
 ApiWar/
 ├── ApiWar.Application/
 │   ├── Commands/
-│   │   └── ICommandRouter.cs
+│   │   ├── ICommandRouter.cs
+│   │   └── IConsoleCommandDispatcher.cs
+│   ├── Contexts/
+│   │   └── ProxyContext.cs
+│   ├── Dtos/
+│   │   ├── EndpointResponseDto.cs
+│   │   └── FormResponseDto.cs
 │   ├── Proxy/
+│   │   ├── IProxyCommandService.cs
 │   │   └── IProxyRotatorService.cs
 │   ├── Reporting/
 │   │   └── IDocsWriter.cs
@@ -182,10 +156,16 @@ ApiWar/
 │   │       └── ITestFacadeFactory.cs
 │   └── ApiWar.Application.csproj
 │
+├── ApiWar.Domain/
+│   ├── Models/
+│   │   └── Proxy.cs
+│   └── ApiWar.Domain.csproj
+│
 ├── ApiWar.Infrastructure/
 │   ├── Commands/
 │   │   └── CommandRouter.cs
 │   ├── Proxy/
+│   │   ├── ProxyCommandService.cs
 │   │   └── ProxyRotatorService.cs
 │   ├── Reporting/
 │   │   └── DocsWriter.cs
@@ -198,6 +178,8 @@ ApiWar/
 │   └── ApiWar.Infrastructure.csproj
 │
 ├── ApiWar.Console/
+│   ├── Commands/
+│   │   └── ConsoleCommandDispatcher.cs
 │   ├── Program.cs
 │   └── ApiWar.Console.csproj
 │
@@ -206,7 +188,7 @@ ApiWar/
 └── README.md
 ```
 
-The solution currently contains **three projects** and **one executable console application**.
+The solution contains **four projects**. `ApiWar.Console` is the executable.
 
 ---
 
@@ -218,13 +200,7 @@ The solution currently contains **three projects** and **one executable console 
 - Git
 - An interactive terminal
 
-Check the installed SDK:
-
-```bash
-dotnet --version
-```
-
-The project targets `net10.0`.
+Check the installed SDK version with `dotnet --version`. The project targets `net10.0`.
 
 ### Clone the repository
 
@@ -255,43 +231,34 @@ dotnet run --project ApiWar.Console/ApiWar.Console.csproj
 
 ## Interactive usage
 
-The application starts with an **API WAR** banner and a Turkish welcome message.
+After the Turkish welcome message, type a command at the `ApiWar =>` prompt and press **Enter**. Start with `/yardim` for help. Press **Ctrl+C** to exit.
 
-Use the arrow keys to navigate and press **Enter** to select an option.
+| Command | Behavior |
+|---|---|
+| `/yardim` | Show the help menu. |
+| `/nasilkullanilir` | Show usage notes and examples. |
+| `/neyapar` | Describe the purpose of ApiWar. |
+| `/api endpoint <url> <method>` | Send an HTTP request to the specified URL. |
+| `/api <category>` | Select another [API category](#api-testing). These methods are currently empty. |
+| `/web <category>` | Select a Web category. All Web test methods are currently empty. |
+| `/proxyyukle <file-path>` | Load a list from a local file into memory. |
+| `/proxytemizle` | Clear the in-memory list and preserve the source file. |
 
-```text
-API
-Web
-```
+### Endpoint example
 
-Selecting **API** opens:
-
-```text
-Authentication
-Load
-Rate Limit
-Endpoint
-```
-
-Selecting **Web** opens:
+If you run a local development API with a health endpoint, substitute its URL in the example below. Only send requests to systems you own or have permission to test.
 
 ```text
-Form
-Login
-Input
-Session
-SQL Injection
+ApiWar => /api endpoint http://localhost:5000/health GET
 ```
 
-Press **Ctrl+C** to stop the application.
-
-The current entry point uses interactive menus. Command-line scan arguments and target configuration are planned.
+**This command sends a real HTTP request.** When the request completes, `ExecuteAsync` returns an empty string. The console displays the prompt again without printing the [response DTO](#endpoint-response).
 
 ---
 
 ## Planned scenario workflow
 
-The intended testing workflow compares a normal request with controlled variations.
+The planned workflow compares a baseline response with responses from controlled variations.
 
 ```mermaid
 flowchart LR
@@ -302,7 +269,7 @@ flowchart LR
     Compare --> Report["Generate Findings"]
 ```
 
-Planned comparison signals include:
+### Planned comparison signals
 
 - HTTP status codes
 - Response headers
@@ -315,25 +282,15 @@ Planned comparison signals include:
 
 Findings should include enough context to reproduce and review the observed behavior.
 
-This workflow is a development goal; it is not implemented in the current test methods.
+The current endpoint method collects a single response. Automated comparisons and findings are on the [roadmap](#roadmap).
 
 ---
 
 ## Reporting
 
-The project defines reporting through `IDocsWriter`, with a corresponding `DocsWriter` implementation.
+`DocsWriter` implements `IDocsWriter`, but `WriteReport` currently returns a completed task without producing a report. Planned formats include console output, JSON, Markdown, HTML, and SARIF.
 
-Report generation is currently a placeholder.
-
-Planned output formats include:
-
-- Console
-- JSON
-- Markdown
-- HTML
-- SARIF
-
-Planned finding details include:
+### Planned finding details
 
 - Finding title and description
 - Test category
@@ -350,16 +307,17 @@ Planned finding details include:
 ## Roadmap
 
 - [x] Create the .NET 10 solution
-- [x] Separate Application, Infrastructure, and Console projects
-- [x] Build the interactive terminal interface
-- [x] Add API and Web selection menus
-- [x] Implement factory-based facade selection
-- [x] Add test category dispatching
-- [x] Define reporting and proxy service contracts
-- [ ] Implement target and endpoint configuration
-- [ ] Build the HTTP execution layer
-- [ ] Implement API test scenarios
-- [ ] Implement Web test scenarios
+- [x] Separate Console, Application, Domain, and Infrastructure into four projects
+- [x] Build the interactive console with slash commands and Turkish help
+- [x] Register services with dependency injection and route commands through `CommandRouter`
+- [x] Select API and Web facades through `TestFacadeFactory`
+- [x] Implement local list management and in-memory proxy selection
+- [x] Send endpoint requests and return `EndpointResponseDto` with status, timing, and response content
+- [x] Define the reporting contract
+- [ ] Display endpoint results in the console
+- [ ] Add reusable target configuration
+- [ ] Implement the remaining API tests
+- [ ] Implement Web tests
 - [ ] Add configurable request limits and timeouts
 - [ ] Add baseline response comparison
 - [ ] Implement report generation
@@ -373,7 +331,7 @@ Planned finding details include:
 
 ## Development
 
-Build the solution in Release mode:
+### Release build
 
 ```bash
 dotnet build ApiWar.slnx --configuration Release
@@ -381,7 +339,7 @@ dotnet build ApiWar.slnx --configuration Release
 
 The repository does not currently contain automated test projects.
 
-When extending test behavior, keep application contracts in `ApiWar.Application`, technical implementations in `ApiWar.Infrastructure`, and terminal interaction in `ApiWar.Console`.
+Keep domain models in `ApiWar.Domain`, contracts and DTOs in `ApiWar.Application`, technical implementations in `ApiWar.Infrastructure`, and terminal interaction in `ApiWar.Console`.
 
 ---
 
@@ -409,7 +367,7 @@ Describe the affected test category, expected behavior, and any request traffic 
 
 Use ApiWar only against systems you own or have explicit permission to test.
 
-Define the permitted targets, operations, test accounts, and traffic limits before running future test implementations.
+Before testing, agree on the permitted targets, operations, test accounts, and traffic limits.
 
 ---
 
