@@ -14,7 +14,8 @@ public sealed class WebTestFacade : ITestFacade
             "login" => LoginAsync(),
             "input" => InputAsync(),
             "session" => SessionAsync(),
-            "sql injection" => SqlInjectionAsync(),
+            "sql injection url" => SqlInjectionUrlAsync(),
+            "sql injection form" => SqlInjectionFormAsync(),
             _ => null,
         };
 
@@ -37,7 +38,11 @@ public sealed class WebTestFacade : ITestFacade
     {
     }
 
-    public async Task SqlInjectionAsync()
+    public async Task SqlInjectionUrlAsync()
+    {
+    }
+
+    public async Task SqlInjectionFormAsync()
     {
     }
 }

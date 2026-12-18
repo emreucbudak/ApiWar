@@ -32,7 +32,7 @@ The solution uses **.NET 10**, **C#**, and **Spectre.Console**. Its four project
 
 ## Project status
 
-ApiWar is in **early development**. **Endpoint** is the first implemented test. The console recognizes seven other test categories and routes them to empty methods.
+ApiWar is in **early development**. **Endpoint** is the first implemented test. The console recognizes eight other test categories and routes them to empty methods.
 
 | Feature | Current behavior |
 |---|---|
@@ -74,7 +74,8 @@ The method returns an [`EndpointResponseDto`](ApiWar.Application/Dtos/EndpointRe
 | **Login** | Evaluate login responses and workflows | Planned |
 | **Input** | Check how applications handle missing or malformed input | Planned |
 | **Session** | Evaluate session handling and lifecycle | Planned |
-| **SQL Injection** | Check input handling in authorized test environments | Planned |
+| **SQL Injection URL** | Review URL input handling in authorized test environments | Planned |
+| **SQL Injection Form** | Review form input handling in authorized test environments | Planned |
 
 ---
 
