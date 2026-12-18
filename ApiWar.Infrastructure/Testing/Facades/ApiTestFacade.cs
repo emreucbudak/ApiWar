@@ -14,7 +14,7 @@ public sealed class ApiTestFacade : ITestFacade
 
         var task = parameter.ToLowerInvariant() switch
         {
-            "authentication" => AuthenticationAsync(),
+            "authentication" => AuthenticationAndAuthorizationAsync(),
             "load" => LoadAsync(),
             "rate limit" => RateLimitAsync(),
             _ when parameter.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var option, var address, var method]
@@ -29,7 +29,8 @@ public sealed class ApiTestFacade : ITestFacade
         return string.Empty;
     }
 
-    public async Task AuthenticationAsync()
+    public async Task AuthenticationAndAuthorizationAsync(
+        Dictionary<string, string>? authenticationParameters = null)
     {
     }
 
