@@ -4,7 +4,9 @@ using ApiWar.Infrastructure.Testing.Facades;
 
 namespace ApiWar.Infrastructure.Testing.Factories;
 
-public sealed class TestFacadeFactory : ITestFacadeFactory
+public sealed class TestFacadeFactory(
+    Func<ApiTestFacade> createApiTestFacade,
+    Func<WebTestFacade> createWebTestFacade) : ITestFacadeFactory
 {
     public ITestFacade Create(string testType)
     {
@@ -12,8 +14,8 @@ public sealed class TestFacadeFactory : ITestFacadeFactory
 
         return testType.ToLowerInvariant() switch
         {
-            "api" => new ApiTestFacade(),
-            "web" => new WebTestFacade(),
+            "api" => createApiTestFacade(),
+            "web" => createWebTestFacade(),
             _ => throw new ArgumentException("Invalid test type.", nameof(testType)),
         };
     }

@@ -1,10 +1,13 @@
 ﻿using ApiWar.Application.Commands;
 using ApiWar.Application.Proxy;
 using ApiWar.Application.Testing.Factories;
+using ApiWar.Application.Testing.Services;
 using ApiWar.Console.Commands;
 using ApiWar.Infrastructure.Commands;
 using ApiWar.Infrastructure.Proxy;
+using ApiWar.Infrastructure.Testing.Facades;
 using ApiWar.Infrastructure.Testing.Factories;
+using ApiWar.Infrastructure.Testing.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Spectre.Console;
 
@@ -13,6 +16,11 @@ services.AddSingleton<IProxyRotatorService, ProxyRotatorService>();
 services.AddSingleton<ICommandRouter, CommandRouter>();
 services.AddSingleton<IConsoleCommandDispatcher, ConsoleCommandDispatcher>();
 services.AddSingleton<IProxyCommandService, ProxyCommandService>();
+services.AddSingleton<ILoadCheckService, LoadCheckService>();
+services.AddTransient<ApiTestFacade>();
+services.AddTransient<WebTestFacade>();
+services.AddSingleton<Func<ApiTestFacade>>(provider => () => provider.GetRequiredService<ApiTestFacade>());
+services.AddSingleton<Func<WebTestFacade>>(provider => () => provider.GetRequiredService<WebTestFacade>());
 services.AddSingleton<ITestFacadeFactory, TestFacadeFactory>();
 
 using var serviceProvider = services.BuildServiceProvider();
