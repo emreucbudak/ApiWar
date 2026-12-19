@@ -2,22 +2,32 @@ using System.Diagnostics;
 using System.Net.Http.Json;
 using ApiWar.Application.Dtos;
 using ApiWar.Application.Testing.Facades;
+using ApiWar.Application.Testing.Services;
 
 namespace ApiWar.Infrastructure.Testing.Facades;
 
-public sealed class ApiTestFacade : ITestFacade
+public sealed class ApiTestFacade(ILoadCheckService loadCheckService) : ITestFacade
 {
+    private readonly ILoadCheckService _loadCheckService = loadCheckService;
+
     public async Task<string> ExecuteAsync(string command, string parameter)
     {
         if (string.IsNullOrWhiteSpace(parameter))
             return $"/{command} için bir seçenek belirtin.";
 
+        var parts = parameter.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var task = parameter.ToLowerInvariant() switch
         {
-            "authentication" => AuthenticationAndAuthorizationAsync(),
+            _ when parts is [var authOption, var authenticationEndpoint, var authorizationTestEndpoint]
+                && authOption.Equals("authentication", StringComparison.OrdinalIgnoreCase)
+                => AuthenticationAndAuthorizationAsync(authenticationEndpoint, authorizationTestEndpoint),
             "load" => LoadAsync(),
-            "rate limit" => RateLimitAsync(),
-            _ when parameter.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var option, var address, var method]
+            _ when parts is [var rate, var limit, var count]
+                && rate.Equals("rate", StringComparison.OrdinalIgnoreCase)
+                && limit.Equals("limit", StringComparison.OrdinalIgnoreCase)
+                && int.TryParse(count, out var clientCount) && clientCount > 0
+                => RateLimitAsync(clientCount),
+            _ when parts is [var option, var address, var method]
                 && option.Equals("endpoint", StringComparison.OrdinalIgnoreCase) => EndpointAsync(address, method),
             _ => null,
         };
@@ -30,15 +40,31 @@ public sealed class ApiTestFacade : ITestFacade
     }
 
     public async Task AuthenticationAndAuthorizationAsync(
+        string authenticationEndpoint,
+        string authorizationTestEndpoint,
         Dictionary<string, string>? authenticationParameters = null)
     {
+        try
+        {
+            using var client = new HttpClient();
+            using var request = new HttpRequestMessage(HttpMethod.Post, authenticationEndpoint);
+
+            if (authenticationParameters is not null)
+                request.Content = JsonContent.Create(authenticationParameters);
+
+            using var response = await client.SendAsync(request);
+        }
+        catch
+        {
+            throw;
+        }
     }
 
     public async Task LoadAsync()
     {
     }
 
-    public async Task RateLimitAsync()
+    public async Task RateLimitAsync(int clientCount)
     {
     }
 

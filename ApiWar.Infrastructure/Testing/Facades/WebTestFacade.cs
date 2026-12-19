@@ -12,7 +12,8 @@ public sealed class WebTestFacade : ITestFacade
         var task = parameter.ToLowerInvariant() switch
         {
             "login" => LoginAsync(),
-            "input" => InputAsync(),
+            _ when parameter.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var option, var address]
+                && option.Equals("input", StringComparison.OrdinalIgnoreCase) => InputAsync(address),
             "session" => SessionAsync(),
             "sql injection url" => SqlInjectionUrlAsync(),
             "sql injection form" => SqlInjectionFormAsync(),
@@ -30,7 +31,7 @@ public sealed class WebTestFacade : ITestFacade
     {
     }
 
-    public async Task InputAsync()
+    public async Task InputAsync(string address)
     {
     }
 
