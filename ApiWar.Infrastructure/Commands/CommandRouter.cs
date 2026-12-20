@@ -14,6 +14,7 @@ public sealed class CommandRouter(
         ["yardim"] = "console",
         ["nasilkullanilir"] = "console",
         ["neyapar"] = "console",
+        ["dosyayolu"] = "console",
         ["proxyyukle"] = "proxyyukle",
         ["proxytemizle"] = "proxytemizle",
         ["api"] = "api",

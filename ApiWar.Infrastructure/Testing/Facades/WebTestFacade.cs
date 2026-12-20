@@ -50,6 +50,7 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
             await page.GotoAsync(address);
 
             var dtoString = LoginResponseDtoHelper.PrepareString(new LoginResponseDto());
+            await docsWriter.WriteReport(dtoString);
         }
         catch
         {
@@ -67,6 +68,7 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
             await page.GotoAsync(address);
 
             var dtoString = InputResponseDtoHelper.PrepareString(new InputResponseDto());
+            await docsWriter.WriteReport(dtoString);
         }
         catch
         {
@@ -82,6 +84,7 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
             await using var browser = await playwright.Chromium.LaunchAsync();
 
             var dtoString = SessionResponseDtoHelper.PrepareString(new SessionResponseDto());
+            await docsWriter.WriteReport(dtoString);
         }
         catch
         {
@@ -97,6 +100,7 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
             await using var browser = await playwright.Chromium.LaunchAsync();
 
             var dtoString = LogoutResponseDtoHelper.PrepareString(new LogoutResponseDto());
+            await docsWriter.WriteReport(dtoString);
         }
         catch
         {
@@ -112,6 +116,7 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
             await using var browser = await playwright.Chromium.LaunchAsync();
 
             var dtoString = SqlInjectionUrlResponseDtoHelper.PrepareString(new SqlInjectionUrlResponseDto());
+            await docsWriter.WriteReport(dtoString);
         }
         catch
         {
@@ -127,6 +132,7 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
             await using var browser = await playwright.Chromium.LaunchAsync();
 
             var dtoString = SqlInjectionFormResponseDtoHelper.PrepareString(new SqlInjectionFormResponseDto());
+            await docsWriter.WriteReport(dtoString);
         }
         catch
         {
