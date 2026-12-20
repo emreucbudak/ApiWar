@@ -1,4 +1,5 @@
 using ApiWar.Application.Testing.Facades;
+using Microsoft.Playwright;
 
 namespace ApiWar.Infrastructure.Testing.Facades;
 
@@ -9,14 +10,22 @@ public sealed class WebTestFacade : ITestFacade
         if (string.IsNullOrWhiteSpace(parameter))
             return $"/{command} için bir seçenek belirtin.";
 
+        var parts = parameter.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var task = parameter.ToLowerInvariant() switch
         {
             "login" => LoginAsync(),
-            _ when parameter.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var option, var address]
+            _ when parts is [var option, var address]
                 && option.Equals("input", StringComparison.OrdinalIgnoreCase) => InputAsync(address),
             "session" => SessionAsync(),
-            "sql injection url" => SqlInjectionUrlAsync(),
-            "sql injection form" => SqlInjectionFormAsync(),
+            "logout" => LogoutAsync(),
+            _ when parts is [var sql, var injection, var target, var url]
+                && sql.Equals("sql", StringComparison.OrdinalIgnoreCase)
+                && injection.Equals("injection", StringComparison.OrdinalIgnoreCase) => target.ToLowerInvariant() switch
+                {
+                    "url" => SqlInjectionUrlAsync(url),
+                    "form" => SqlInjectionFormAsync(url),
+                    _ => null,
+                },
             _ => null,
         };
 
@@ -29,6 +38,15 @@ public sealed class WebTestFacade : ITestFacade
 
     public async Task LoginAsync()
     {
+        try
+        {
+            using var playwright = await Playwright.CreateAsync();
+            await using var browser = await playwright.Chromium.LaunchAsync();
+        }
+        catch
+        {
+            throw;
+        }
     }
 
     public async Task InputAsync(string address)
@@ -37,13 +55,35 @@ public sealed class WebTestFacade : ITestFacade
 
     public async Task SessionAsync()
     {
+        try
+        {
+            using var playwright = await Playwright.CreateAsync();
+            await using var browser = await playwright.Chromium.LaunchAsync();
+        }
+        catch
+        {
+            throw;
+        }
     }
 
-    public async Task SqlInjectionUrlAsync()
+    public async Task LogoutAsync()
+    {
+        try
+        {
+            using var playwright = await Playwright.CreateAsync();
+            await using var browser = await playwright.Chromium.LaunchAsync();
+        }
+        catch
+        {
+            throw;
+        }
+    }
+
+    public async Task SqlInjectionUrlAsync(string url)
     {
     }
 
-    public async Task SqlInjectionFormAsync()
+    public async Task SqlInjectionFormAsync(string url)
     {
     }
 }
