@@ -6,6 +6,7 @@ public static class EndpointResponseDtoHelper
 {
     public static string PrepareString(EndpointResponseDto dto)
     {
-        return string.Empty;
+        var dtoString = "Deneme";
+        return dtoString;
     }
 }

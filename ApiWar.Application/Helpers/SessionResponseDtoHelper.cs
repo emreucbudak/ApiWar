@@ -6,6 +6,7 @@ public static class SessionResponseDtoHelper
 {
     public static string PrepareString(SessionResponseDto dto)
     {
-        return string.Empty;
+        var dtoString = "Deneme";
+        return dtoString;
     }
 }

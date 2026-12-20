@@ -6,6 +6,7 @@ public static class InputResponseDtoHelper
 {
     public static string PrepareString(InputResponseDto dto)
     {
-        return string.Empty;
+        var dtoString = "Deneme";
+        return dtoString;
     }
 }
