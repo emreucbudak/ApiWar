@@ -4,61 +4,110 @@
 
 ### A modular command-line toolkit for API and web application testing
 
-ApiWar is being developed to evaluate authentication, access control, resilience, input validation, and security behavior through repeatable test scenarios.
-
-<br />
-
 ![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)
 ![CSharp](https://img.shields.io/badge/Language-C%23-512BD4)
 ![CLI](https://img.shields.io/badge/Interface-Spectre.Console-00A4EF)
 ![Architecture](https://img.shields.io/badge/Architecture-Layered-2496ED)
 ![Status](https://img.shields.io/badge/Status-Early_Development-orange)
+![Playwright](https://img.shields.io/badge/Playwright-1.66.1-2EAD33)
+
+[Getting started](#getting-started) · [Commands](#interactive-usage) · [Test categories](#test-categories) · [Architecture](#architecture) · [Roadmap](#roadmap)
 
 </div>
 
----
-
 ## Overview
 
-**ApiWar** is a .NET command-line project for testing APIs and web applications.
-
-The project aims to turn common security and resilience checks into configurable, repeatable scenarios. Its intended scope includes authentication, authorization, rate limiting, endpoint behavior, session management, and input validation.
-
-The solution uses **.NET 10**, **C#**, and **Spectre.Console**. Its four projects separate the console, application contracts, domain models, and infrastructure.
-
-[Getting started](#getting-started) · [Console commands](#interactive-usage) · [Test categories](#test-categories) · [Architecture](#architecture) · [Roadmap](#roadmap)
-
----
+ApiWar is a .NET 10 console application for testing APIs and web applications. It accepts slash commands and displays help in Turkish. The project is in early development.
 
 ## Project status
 
-ApiWar is in **early development**. **Endpoint** is the first implemented test. The console recognizes eight other test categories and routes them to empty methods.
+ApiWar recognizes **10 test categories** across two facades. The four API commands and six Web commands have different effects.
 
-| Feature | Current behavior |
+| Current behavior | Categories |
 |---|---|
-| Console | Accepts slash commands at the `ApiWar =>` prompt and displays help in Turkish. |
-| Endpoint | Sends an HTTP request, measures elapsed time, and returns an `EndpointResponseDto`. |
-| Local proxy list | Loads and clears an in-memory list. A separate service selects entries in sequence. Endpoint requests do not use this list. |
-| Reporting | `IDocsWriter` defines the contract. `DocsWriter` does not generate reports yet. |
+| Sends an HTTP request and returns structured response data | Endpoint |
+| Sends an HTTP POST without evaluating the response | Authentication and Authorization |
+| Starts and closes a separate Chromium instance | Login, Session, Logout |
+| Accepts a command and calls an empty method | Load, Rate Limit, Input, SQL Injection URL, SQL Injection Form |
 
----
+**The console does not yet display test results.** A return to the `ApiWar =>` prompt tells you the command finished. It does not indicate whether a test passed.
+
+## Getting started
+
+### Prerequisites
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), Git, and an interactive terminal
+- PowerShell (`pwsh`) for the Chromium installation step if you plan to run Login, Session, or Logout
+
+### Clone and build
+
+Run the following commands from a directory where you want to keep the repository.
+
+```bash
+git clone https://github.com/emreucbudak/ApiWar.git
+cd ApiWar
+dotnet restore ApiWar.slnx
+dotnet build ApiWar.slnx --no-restore
+```
+
+### Install Chromium for browser commands
+
+You can skip this step for API commands and console help. The build produces a Playwright script in the console output directory. From the repository root, run it to install the Chromium version that matches the Playwright package.
+
+```powershell
+pwsh ./ApiWar.Console/bin/Debug/net10.0/playwright.ps1 install chromium
+```
+
+If you built in Release mode, replace `Debug` with `Release`. After a Playwright upgrade, you may need to repeat this step. See the [Playwright .NET browser installation guide](https://playwright.dev/dotnet/docs/browsers#install-browsers).
+
+### Run the application
+
+```bash
+dotnet run --project ApiWar.Console/ApiWar.Console.csproj
+```
+
+## Interactive usage
+
+At the `ApiWar =>` prompt, enter `/yardim` and press **Enter**. Use **Ctrl+C** to exit. The commands below run inside the application.
+
+| Command | Behavior |
+|---|---|
+| `/yardim` | Show the help menu. |
+| `/nasilkullanilir` | Show usage notes and examples. |
+| `/neyapar` | Describe the purpose of ApiWar. |
+| `/proxyyukle <file-path>` | Load a local list into memory. |
+| `/proxytemizle` | Clear the in-memory list and leave the source file unchanged. |
+
+The [API](#api-testing) and [Web](#web-testing) tables list the full command syntax. Replace each placeholder, including its angle brackets, with the corresponding value.
+
+### Endpoint example
+
+Use a local development API you control. If its health endpoint listens at `http://localhost:5000/health`, enter the following command.
+
+```text
+/api endpoint http://localhost:5000/health GET
+```
+
+This sends a real request. To confirm that the request arrived, check your development server's logs. The facade returns an [endpoint response](#endpoint-response) internally, but `ExecuteAsync` currently discards it.
 
 ## Test categories
 
 ### API testing
 
-| Category | Scope | Status |
+[`ApiTestFacade`](ApiWar.Infrastructure/Testing/Facades/ApiTestFacade.cs) handles four categories. **Endpoint and Authentication send real HTTP requests.** Use only systems you own or have explicit permission to test.
+
+| Category | Command | Current behavior |
 |---|---|---|
-| **Endpoint** | Send an HTTP request and collect response details | **Implemented** |
-| **Authentication** | Evaluate authentication behavior | Planned |
-| **Load** | Measure response behavior under load | Planned |
-| **Rate Limit** | Evaluate throttling responses | Planned |
+| **Endpoint** | `/api endpoint <url> <method>` | **Implemented.** Sends the request and returns `EndpointResponseDto`. |
+| **Authentication and Authorization** | `/api authentication <authentication-url> <authorization-url>` | Requires both URLs. Sends a POST to the first URL only. The response and access permissions remain unchecked. |
+| **Load** | `/api load` | Calls an empty method. |
+| **Rate Limit** | `/api rate limit <client-count>` | Accepts a positive integer. The method creates no clients and sends no requests. |
+
+Both HTTP methods accept an optional `Dictionary<string, string>` in C# and serialize it as JSON when supplied. The console passes no dictionary, so its requests have no JSON body.
 
 #### Endpoint response
 
-[`ApiTestFacade.EndpointAsync`](ApiWar.Infrastructure/Testing/Facades/ApiTestFacade.cs) accepts a full URL, an HTTP method, and an optional dictionary of string values. When supplied, the dictionary becomes the JSON request body. The console passes only the URL and method.
-
-The method returns an [`EndpointResponseDto`](ApiWar.Application/Dtos/EndpointResponseDto.cs) for HTTP responses, including 4xx and 5xx responses.
+[`EndpointAsync`](ApiWar.Infrastructure/Testing/Facades/ApiTestFacade.cs) returns an [`EndpointResponseDto`](ApiWar.Application/Dtos/EndpointResponseDto.cs) for HTTP responses, including 4xx and 5xx responses.
 
 | Fields | Meaning |
 |---|---|
@@ -69,67 +118,73 @@ The method returns an [`EndpointResponseDto`](ApiWar.Application/Dtos/EndpointRe
 
 ### Web testing
 
-| Category | Scope | Status |
-|---|---|---|
-| **Login** | Evaluate login responses and workflows | Planned |
-| **Input** | Check how applications handle missing or malformed input | Planned |
-| **Session** | Evaluate session handling and lifecycle | Planned |
-| **SQL Injection URL** | Review URL input handling in authorized test environments | Planned |
-| **SQL Injection Form** | Review form input handling in authorized test environments | Planned |
+[`WebTestFacade`](ApiWar.Infrastructure/Testing/Facades/WebTestFacade.cs) handles six categories. Login, Session, and Logout each launch headless Chromium through Playwright and close it when the method returns. They do not open a page or share a browser session. [`WebContext`](ApiWar.Application/Contexts/WebContext.cs) is an empty static class.
 
----
+| Category | Command | Current behavior |
+|---|---|---|
+| **Login** | `/web login` | Starts and closes Chromium. No sign-in occurs. |
+| **Input** | `/web input <address>` | Requires an address. The method is empty. |
+| **Session** | `/web session` | Starts and closes Chromium. No session checks run. |
+| **Logout** | `/web logout` | Starts and closes Chromium. No sign-out occurs. |
+| **SQL Injection URL** | `/web sql injection url <url>` | Accepts a URL. The method is empty. |
+| **SQL Injection Form** | `/web sql injection form <url>` | Accepts a URL. The method is empty. |
+
+The current `/nasilkullanilir` example omits the address for `/web input`. The parser requires it even though the method is empty.
 
 ## Architecture
 
-[`Program.cs`](ApiWar.Console/Program.cs) registers the router, console dispatcher, proxy services, and test facade factory as singletons using Microsoft.Extensions.DependencyInjection. It resolves `ICommandRouter` once before entering the input loop.
+[`Program.cs`](ApiWar.Console/Program.cs) builds the dependency injection container and resolves `ICommandRouter` once. Each line of input goes to [`CommandRouter`](ApiWar.Infrastructure/Commands/CommandRouter.cs), which separates the command name from its arguments.
 
 ```mermaid
 flowchart TD
-    Prompt["ApiWar.Console"] --> Router["CommandRouter"]
-    Router -->|Help and usage| Dispatcher["ConsoleCommandDispatcher"]
-    Router -->|Local list commands| Service["ProxyCommandService"]
-    Router -->|API and Web commands| Factory["TestFacadeFactory"]
-    Factory -->|api| Api["ApiTestFacade"]
-    Factory -->|web| Web["WebTestFacade"]
-    Api -->|EndpointAsync| Response["EndpointResponseDto"]
+    Console["ApiWar.Console"] --> Router["CommandRouter"]
+    Router -->|Help| Dispatcher["ConsoleCommandDispatcher"]
+    Router -->|Local list| Service["ProxyCommandService"]
+    Router -->|API or Web| Factory["TestFacadeFactory"]
+    Factory -->|API delegate| Api["ApiTestFacade"]
+    Factory -->|Web delegate| Web["WebTestFacade"]
+    Api -->|Endpoint| Response["EndpointResponseDto"]
+    Api -->|Authentication| Post["HTTP POST"]
+    Api -.->|Injected dependency| Load["LoadCheckService stub"]
+    Web -->|Login, Session, Logout| Chromium["Playwright Chromium"]
     Service -->|Loads or clears| Context["ProxyContext"]
     Rotator["ProxyRotatorService"] -->|Reads| Context
 ```
+
+### Dependency lifetimes
+
+| Lifetime | Registrations |
+|---|---|
+| Singleton | `CommandRouter`, `ConsoleCommandDispatcher`, `ProxyCommandService`, `ProxyRotatorService`, `LoadCheckService`, `TestFacadeFactory` |
+| Singleton delegates | `Func<ApiTestFacade>` and `Func<WebTestFacade>` |
+| Transient | `ApiTestFacade` and `WebTestFacade` |
+
+[`TestFacadeFactory`](ApiWar.Infrastructure/Testing/Factories/TestFacadeFactory.cs) invokes the matching delegate for each API or Web command. The delegate resolves a fresh facade from the container. The console prints only nonempty strings returned by the router.
+
+The container injects [`ILoadCheckService`](ApiWar.Application/Testing/Services/ILoadCheckService.cs) into `ApiTestFacade`. The interface and [`LoadCheckService`](ApiWar.Infrastructure/Testing/Services/LoadCheckService.cs) are empty. Neither Load nor Rate Limit calls the service yet.
+
+The local list lives in [`ProxyContext`](ApiWar.Application/Contexts/ProxyContext.cs). The rotation service can select entries in memory. The HTTP and browser methods do not use the list.
 
 ### Project responsibilities
 
 | Project | Responsibility |
 |---|---|
-| **ApiWar.Console** | Registers dependencies, reads commands, handles help text, and prints results |
-| **ApiWar.Application** | Defines interfaces, response DTOs, and the in-memory `ProxyContext` |
+| **ApiWar.Console** | Registers dependencies, reads input, handles help commands, and prints messages |
+| **ApiWar.Application** | Defines contracts, response DTOs, `ProxyContext`, and the `WebContext` placeholder |
 | **ApiWar.Domain** | Defines domain models, including `Proxy` |
-| **ApiWar.Infrastructure** | Implements routing, the test factory and facades, proxy services, and the reporting stub |
-
-### Execution flow
-
-1. The console reads a line and calls `ICommandRouter.RouteAsync`.
-2. [`CommandRouter`](ApiWar.Infrastructure/Commands/CommandRouter.cs) separates the command from its parameters and looks up the route.
-3. Help commands go to `ConsoleCommandDispatcher`. Local list commands go directly to `ProxyCommandService`.
-4. For `/api` and `/web`, `TestFacadeFactory` creates the matching facade. Its `ExecuteAsync` method selects the test and validates the input.
-5. The console prints any nonempty message returned by the router and displays the prompt again.
-
----
+| **ApiWar.Infrastructure** | Implements routing, test facades, the factory, HTTP and browser operations, and service classes |
 
 ## Technology stack
 
-| Category | Technologies |
+| Component | Version or implementation |
 |---|---|
-| **Runtime** | .NET 10 |
-| **Language** | C# |
-| **Application type** | Interactive console application |
-| **Terminal interface** | Spectre.Console 0.57.2 |
-| **Dependency injection** | Microsoft.Extensions.DependencyInjection 10.0.16 |
-| **Architecture** | Layered project structure |
-| **Design patterns** | Factory, Facade |
-| **Execution contracts** | Synchronous console commands and asynchronous routing, file reads, and HTTP requests |
-| **Solution format** | `.slnx` |
-
----
+| Runtime and language | .NET 10 (`net10.0`) and C# |
+| Terminal | Spectre.Console 0.57.2 |
+| Dependency injection | Microsoft.Extensions.DependencyInjection 10.0.16 |
+| Browser automation | Microsoft.Playwright 1.66.1 with Chromium |
+| HTTP | `System.Net.Http.HttpClient` |
+| Architecture | Four projects using the Factory and Facade patterns |
+| Solution | [`ApiWar.slnx`](ApiWar.slnx) |
 
 ## Project structure
 
@@ -140,7 +195,8 @@ ApiWar/
 │   │   ├── ICommandRouter.cs
 │   │   └── IConsoleCommandDispatcher.cs
 │   ├── Contexts/
-│   │   └── ProxyContext.cs
+│   │   ├── ProxyContext.cs
+│   │   └── WebContext.cs
 │   ├── Dtos/
 │   │   └── EndpointResponseDto.cs
 │   ├── Proxy/
@@ -151,8 +207,10 @@ ApiWar/
 │   ├── Testing/
 │   │   ├── Facades/
 │   │   │   └── ITestFacade.cs
-│   │   └── Factories/
-│   │       └── ITestFacadeFactory.cs
+│   │   ├── Factories/
+│   │   │   └── ITestFacadeFactory.cs
+│   │   └── Services/
+│   │       └── ILoadCheckService.cs
 │   └── ApiWar.Application.csproj
 │
 ├── ApiWar.Domain/
@@ -172,8 +230,10 @@ ApiWar/
 │   │   ├── Facades/
 │   │   │   ├── ApiTestFacade.cs
 │   │   │   └── WebTestFacade.cs
-│   │   └── Factories/
-│   │       └── TestFacadeFactory.cs
+│   │   ├── Factories/
+│   │   │   └── TestFacadeFactory.cs
+│   │   └── Services/
+│   │       └── LoadCheckService.cs
 │   └── ApiWar.Infrastructure.csproj
 │
 ├── ApiWar.Console/
@@ -187,146 +247,53 @@ ApiWar/
 └── README.md
 ```
 
-The solution contains **four projects**. `ApiWar.Console` is the executable.
-
----
-
-## Getting started
-
-### Prerequisites
-
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
-- Git
-- An interactive terminal
-
-Check the installed SDK version with `dotnet --version`. The project targets `net10.0`.
-
-### Clone the repository
-
-```bash
-git clone https://github.com/emreucbudak/ApiWar.git
-cd ApiWar
-```
-
-### Restore dependencies
-
-```bash
-dotnet restore ApiWar.slnx
-```
-
-### Build the solution
-
-```bash
-dotnet build ApiWar.slnx
-```
-
-### Run the application
-
-```bash
-dotnet run --project ApiWar.Console/ApiWar.Console.csproj
-```
-
----
-
-## Interactive usage
-
-After the Turkish welcome message, type a command at the `ApiWar =>` prompt and press **Enter**. Start with `/yardim` for help. Press **Ctrl+C** to exit.
-
-| Command | Behavior |
-|---|---|
-| `/yardim` | Show the help menu. |
-| `/nasilkullanilir` | Show usage notes and examples. |
-| `/neyapar` | Describe the purpose of ApiWar. |
-| `/api endpoint <url> <method>` | Send an HTTP request to the specified URL. |
-| `/api <category>` | Select another [API category](#api-testing). These methods are currently empty. |
-| `/web <category>` | Select a Web category. All Web test methods are currently empty. |
-| `/proxyyukle <file-path>` | Load a list from a local file into memory. |
-| `/proxytemizle` | Clear the in-memory list and preserve the source file. |
-
-### Endpoint example
-
-If you run a local development API with a health endpoint, substitute its URL in the example below. Only send requests to systems you own or have permission to test.
-
-```text
-ApiWar => /api endpoint http://localhost:5000/health GET
-```
-
-**This command sends a real HTTP request.** When the request completes, `ExecuteAsync` returns an empty string. The console displays the prompt again without printing the [response DTO](#endpoint-response).
-
----
-
 ## Planned scenario workflow
 
-The planned workflow compares a baseline response with responses from controlled variations.
+The current endpoint method collects one response. The planned workflow compares an observed response with a baseline, then reports differences in status, headers, body, size, timing, errors, throttling, or access decisions.
 
 ```mermaid
 flowchart LR
-    Target["Configure Target"] --> Baseline["Send Baseline Request"]
-    Baseline --> Scenario["Apply Test Scenario"]
-    Scenario --> Execute["Execute Modified Request"]
-    Execute --> Compare["Compare Responses"]
-    Compare --> Report["Generate Findings"]
+    Target["Configure target"] --> Baseline["Collect baseline"]
+    Baseline --> Scenario["Run test scenario"]
+    Scenario --> Compare["Compare responses"]
+    Compare --> Report["Report findings"]
 ```
-
-### Planned comparison signals
-
-- HTTP status codes
-- Response headers
-- Response bodies
-- Response size
-- Response time
-- Error details
-- Rate limit information
-- Differences between authentication and authorization contexts
-
-Findings should include enough context to reproduce and review the observed behavior.
-
-The current endpoint method collects a single response. Automated comparisons and findings are on the [roadmap](#roadmap).
-
----
 
 ## Reporting
 
-`DocsWriter` implements `IDocsWriter`, but `WriteReport` currently returns a completed task without producing a report. Planned formats include console output, JSON, Markdown, HTML, and SARIF.
+[`DocsWriter`](ApiWar.Infrastructure/Reporting/DocsWriter.cs) implements [`IDocsWriter`](ApiWar.Application/Reporting/IDocsWriter.cs). Its `WriteReport` method returns a completed task without producing a report.
 
-### Planned finding details
-
-- Finding title and description
-- Test category
-- Affected endpoint and HTTP method
-- Expected and observed behavior
-- Response status and timing
-- Risk and confidence levels
-- Masked request and response evidence
-- Reproduction steps
-- Suggested remediation
-
----
+Planned formats include console output, JSON, Markdown, HTML, and SARIF. Each finding should identify the test category, endpoint, HTTP method, expected and observed behavior, response status, and timing. Reports should include masked evidence, risk and confidence levels, reproduction steps, and suggested remediation.
 
 ## Roadmap
 
-- [x] Create the .NET 10 solution
-- [x] Separate Console, Application, Domain, and Infrastructure into four projects
-- [x] Build the interactive console with slash commands and Turkish help
-- [x] Register services with dependency injection and route commands through `CommandRouter`
-- [x] Select API and Web facades through `TestFacadeFactory`
+### Implemented
+
+- [x] Create the four-project .NET 10 solution and interactive Turkish console
+- [x] Route slash commands through `CommandRouter`
+- [x] Resolve transient facades through a singleton factory and two delegates
 - [x] Implement local list management and in-memory proxy selection
-- [x] Send endpoint requests and return `EndpointResponseDto` with status, timing, and response content
+- [x] Send endpoint requests and return `EndpointResponseDto`
+- [x] Add the authentication POST request
+- [x] Register the `ILoadCheckService` and `LoadCheckService` placeholders
+- [x] Add `WebContext` and separate Login, Session, and Logout commands
+- [x] Add Playwright and initialize Chromium in those three commands
 - [x] Define the reporting contract
+
+### Remaining work
+
 - [ ] Display endpoint results in the console
-- [ ] Add reusable target configuration
-- [ ] Implement the remaining API tests
-- [ ] Implement Web tests
-- [ ] Add configurable request limits and timeouts
-- [ ] Add baseline response comparison
-- [ ] Implement report generation
-- [ ] Add sensitive value masking
+- [ ] Evaluate authentication responses and expected authorization outcomes
+- [ ] Implement session state management and verify login, navigation, and logout behavior
+- [ ] Implement Web input checks and the remaining Web tests
+- [ ] Implement Load and Rate Limit checks
+- [ ] Add reusable target configuration, request limits, and timeouts
+- [ ] Compare responses against a baseline
+- [ ] Generate reports and mask sensitive values
 - [ ] Support OpenAPI document import
 - [ ] Add unit and integration tests
 - [ ] Add CI/CD integration
 - [ ] Prepare .NET global tool packaging and publication
-
----
 
 ## Development
 
@@ -340,27 +307,16 @@ The repository does not currently contain automated test projects.
 
 Keep domain models in `ApiWar.Domain`, contracts and DTOs in `ApiWar.Application`, technical implementations in `ApiWar.Infrastructure`, and terminal interaction in `ApiWar.Console`.
 
----
-
 ## Contributing
 
 Contributions, bug reports, and feature suggestions are welcome.
 
-1. Fork the repository.
-2. Create a feature branch.
-
-```bash
-git checkout -b feature/your-feature-name
-```
-
-3. Implement your changes.
-4. Verify that the solution builds.
-5. Add relevant tests when introducing executable test behavior.
-6. Commit your changes and open a pull request.
+1. Fork the repository and create a feature branch.
+2. Implement the change and add tests for any new behavior.
+3. Verify that the solution builds.
+4. Commit your changes and open a pull request.
 
 Describe the affected test category, expected behavior, and any request traffic or data changes introduced by your contribution.
-
----
 
 ## Responsible use
 
@@ -372,8 +328,6 @@ Before testing, agree on the permitted targets, operations, test accounts, and t
 
 <div align="center">
 
-Built with **.NET 10**, **C#**, and **Spectre.Console**.
-
-**ApiWar — Explore how your APIs and web applications behave under unexpected conditions.**
+Built with **.NET 10**, **C#**, **Spectre.Console**, and **Playwright**.
 
 </div>
