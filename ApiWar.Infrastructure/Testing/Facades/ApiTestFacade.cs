@@ -21,7 +21,10 @@ public sealed class ApiTestFacade(ILoadCheckService loadCheckService) : ITestFac
             _ when parts is [var authOption, var authenticationEndpoint, var authorizationTestEndpoint]
                 && authOption.Equals("authentication", StringComparison.OrdinalIgnoreCase)
                 => AuthenticationAndAuthorizationAsync(authenticationEndpoint, authorizationTestEndpoint),
-            "load" => LoadAsync(),
+            _ when parts is [var load, var requests]
+                && load.Equals("load", StringComparison.OrdinalIgnoreCase)
+                && int.TryParse(requests, out var requestCount) && requestCount > 0
+                => LoadAsync(requestCount),
             _ when parts is [var rate, var limit, var count]
                 && rate.Equals("rate", StringComparison.OrdinalIgnoreCase)
                 && limit.Equals("limit", StringComparison.OrdinalIgnoreCase)
@@ -60,7 +63,7 @@ public sealed class ApiTestFacade(ILoadCheckService loadCheckService) : ITestFac
         }
     }
 
-    public async Task LoadAsync()
+    public async Task LoadAsync(int requestCount)
     {
     }
 

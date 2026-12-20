@@ -51,6 +51,15 @@ public sealed class WebTestFacade : ITestFacade
 
     public async Task InputAsync(string address)
     {
+        try
+        {
+            using var playwright = await Playwright.CreateAsync();
+            await using var browser = await playwright.Chromium.LaunchAsync();
+        }
+        catch
+        {
+            throw;
+        }
     }
 
     public async Task SessionAsync()
@@ -81,9 +90,27 @@ public sealed class WebTestFacade : ITestFacade
 
     public async Task SqlInjectionUrlAsync(string url)
     {
+        try
+        {
+            using var playwright = await Playwright.CreateAsync();
+            await using var browser = await playwright.Chromium.LaunchAsync();
+        }
+        catch
+        {
+            throw;
+        }
     }
 
     public async Task SqlInjectionFormAsync(string url)
     {
+        try
+        {
+            using var playwright = await Playwright.CreateAsync();
+            await using var browser = await playwright.Chromium.LaunchAsync();
+        }
+        catch
+        {
+            throw;
+        }
     }
 }
