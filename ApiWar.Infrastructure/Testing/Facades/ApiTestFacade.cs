@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net.Http.Json;
 using ApiWar.Application.Dtos;
+using ApiWar.Application.Helpers;
 using ApiWar.Application.Reporting;
 using ApiWar.Application.Testing.Facades;
 using ApiWar.Application.Testing.Services;
@@ -57,6 +58,9 @@ public sealed class ApiTestFacade(
                 request.Content = JsonContent.Create(authenticationParameters);
 
             using var response = await client.SendAsync(request);
+
+            var dtoString = AuthenticationAndAuthorizationResponseDtoHelper.PrepareString(
+                new AuthenticationAndAuthorizationResponseDto());
         }
         catch
         {
@@ -66,10 +70,12 @@ public sealed class ApiTestFacade(
 
     public async Task LoadAsync(int requestCount)
     {
+        var dtoString = LoadResponseDtoHelper.PrepareString(new LoadResponseDto());
     }
 
     public async Task RateLimitAsync(int clientCount)
     {
+        var dtoString = RateLimitResponseDtoHelper.PrepareString(new RateLimitResponseDto());
     }
 
     public async Task<EndpointResponseDto> EndpointAsync(
@@ -91,7 +97,7 @@ public sealed class ApiTestFacade(
 
             var body = await response.Content.ReadAsStringAsync();
 
-            return new EndpointResponseDto(
+            var dto = new EndpointResponseDto(
                 address,
                 method,
                 (int)response.StatusCode,
@@ -99,6 +105,9 @@ public sealed class ApiTestFacade(
                 elapsed.TotalMilliseconds,
                 response.Content.Headers.ContentType?.ToString(),
                 body);
+
+            var dtoString = EndpointResponseDtoHelper.PrepareString(dto);
+            return dto;
         }
         catch
         {

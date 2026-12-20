@@ -1,3 +1,5 @@
+using ApiWar.Application.Dtos;
+using ApiWar.Application.Helpers;
 using ApiWar.Application.Reporting;
 using ApiWar.Application.Testing.Facades;
 using Microsoft.Playwright;
@@ -46,6 +48,8 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
             await using var browser = await playwright.Chromium.LaunchAsync();
             var page = await browser.NewPageAsync();
             await page.GotoAsync(address);
+
+            var dtoString = LoginResponseDtoHelper.PrepareString(new LoginResponseDto());
         }
         catch
         {
@@ -61,6 +65,8 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
             await using var browser = await playwright.Chromium.LaunchAsync();
             var page = await browser.NewPageAsync();
             await page.GotoAsync(address);
+
+            var dtoString = InputResponseDtoHelper.PrepareString(new InputResponseDto());
         }
         catch
         {
@@ -74,6 +80,8 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
         {
             using var playwright = await Playwright.CreateAsync();
             await using var browser = await playwright.Chromium.LaunchAsync();
+
+            var dtoString = SessionResponseDtoHelper.PrepareString(new SessionResponseDto());
         }
         catch
         {
@@ -87,6 +95,8 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
         {
             using var playwright = await Playwright.CreateAsync();
             await using var browser = await playwright.Chromium.LaunchAsync();
+
+            var dtoString = LogoutResponseDtoHelper.PrepareString(new LogoutResponseDto());
         }
         catch
         {
@@ -100,6 +110,8 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
         {
             using var playwright = await Playwright.CreateAsync();
             await using var browser = await playwright.Chromium.LaunchAsync();
+
+            var dtoString = SqlInjectionUrlResponseDtoHelper.PrepareString(new SqlInjectionUrlResponseDto());
         }
         catch
         {
@@ -113,6 +125,8 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
         {
             using var playwright = await Playwright.CreateAsync();
             await using var browser = await playwright.Chromium.LaunchAsync();
+
+            var dtoString = SqlInjectionFormResponseDtoHelper.PrepareString(new SqlInjectionFormResponseDto());
         }
         catch
         {

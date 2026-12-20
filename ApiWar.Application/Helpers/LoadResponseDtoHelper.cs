@@ -6,6 +6,7 @@ public static class LoadResponseDtoHelper
 {
     public static string PrepareString(LoadResponseDto dto)
     {
-        return string.Empty;
+        var dtoString = "Deneme";
+        return dtoString;
     }
 }

@@ -6,6 +6,7 @@ public static class SqlInjectionUrlResponseDtoHelper
 {
     public static string PrepareString(SqlInjectionUrlResponseDto dto)
     {
-        return string.Empty;
+        var dtoString = "Deneme";
+        return dtoString;
     }
 }

@@ -6,6 +6,7 @@ public static class AuthenticationAndAuthorizationResponseDtoHelper
 {
     public static string PrepareString(AuthenticationAndAuthorizationResponseDto dto)
     {
-        return string.Empty;
+        var dtoString = "Deneme";
+        return dtoString;
     }
 }
