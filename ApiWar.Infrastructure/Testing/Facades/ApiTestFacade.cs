@@ -61,6 +61,7 @@ public sealed class ApiTestFacade(
 
             var dtoString = AuthenticationAndAuthorizationResponseDtoHelper.PrepareString(
                 new AuthenticationAndAuthorizationResponseDto());
+            await docsWriter.WriteReport(dtoString);
         }
         catch
         {
@@ -71,11 +72,13 @@ public sealed class ApiTestFacade(
     public async Task LoadAsync(int requestCount)
     {
         var dtoString = LoadResponseDtoHelper.PrepareString(new LoadResponseDto());
+        await docsWriter.WriteReport(dtoString);
     }
 
     public async Task RateLimitAsync(int clientCount)
     {
         var dtoString = RateLimitResponseDtoHelper.PrepareString(new RateLimitResponseDto());
+        await docsWriter.WriteReport(dtoString);
     }
 
     public async Task<EndpointResponseDto> EndpointAsync(
@@ -107,6 +110,7 @@ public sealed class ApiTestFacade(
                 body);
 
             var dtoString = EndpointResponseDtoHelper.PrepareString(dto);
+            await docsWriter.WriteReport(dtoString);
             return dto;
         }
         catch
