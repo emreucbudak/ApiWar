@@ -1,9 +1,10 @@
+using ApiWar.Application.Reporting;
 using ApiWar.Application.Testing.Facades;
 using Microsoft.Playwright;
 
 namespace ApiWar.Infrastructure.Testing.Facades;
 
-public sealed class WebTestFacade : ITestFacade
+public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
 {
     public async Task<string> ExecuteAsync(string command, string parameter)
     {
