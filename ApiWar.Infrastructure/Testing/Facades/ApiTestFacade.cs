@@ -1,15 +1,16 @@
 using System.Diagnostics;
 using System.Net.Http.Json;
 using ApiWar.Application.Dtos;
+using ApiWar.Application.Reporting;
 using ApiWar.Application.Testing.Facades;
 using ApiWar.Application.Testing.Services;
 
 namespace ApiWar.Infrastructure.Testing.Facades;
 
-public sealed class ApiTestFacade(ILoadCheckService loadCheckService) : ITestFacade
+public sealed class ApiTestFacade(
+    ILoadCheckService loadCheckService,
+    IDocsWriter docsWriter) : ITestFacade
 {
-    private readonly ILoadCheckService _loadCheckService = loadCheckService;
-
     public async Task<string> ExecuteAsync(string command, string parameter)
     {
         if (string.IsNullOrWhiteSpace(parameter))
