@@ -13,7 +13,8 @@ public sealed class WebTestFacade : ITestFacade
         var parts = parameter.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var task = parameter.ToLowerInvariant() switch
         {
-            "login" => LoginAsync(),
+            _ when parts is [var loginOption, var loginAddress]
+                && loginOption.Equals("login", StringComparison.OrdinalIgnoreCase) => LoginAsync(loginAddress),
             _ when parts is [var option, var address]
                 && option.Equals("input", StringComparison.OrdinalIgnoreCase) => InputAsync(address),
             "session" => SessionAsync(),
@@ -36,12 +37,14 @@ public sealed class WebTestFacade : ITestFacade
         return string.Empty;
     }
 
-    public async Task LoginAsync()
+    public async Task LoginAsync(string address)
     {
         try
         {
             using var playwright = await Playwright.CreateAsync();
             await using var browser = await playwright.Chromium.LaunchAsync();
+            var page = await browser.NewPageAsync();
+            await page.GotoAsync(address);
         }
         catch
         {
@@ -55,6 +58,8 @@ public sealed class WebTestFacade : ITestFacade
         {
             using var playwright = await Playwright.CreateAsync();
             await using var browser = await playwright.Chromium.LaunchAsync();
+            var page = await browser.NewPageAsync();
+            await page.GotoAsync(address);
         }
         catch
         {
