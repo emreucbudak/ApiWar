@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net.Http.Json;
 using ApiWar.Application.Dtos;
+using ApiWar.Application.Exceptions;
 using ApiWar.Application.Helpers;
 using ApiWar.Application.Reporting;
 using ApiWar.Application.Testing.Facades;
@@ -50,6 +51,12 @@ public sealed class ApiTestFacade(
     {
         try
         {
+            if (!Uri.TryCreate(authenticationEndpoint, UriKind.Absolute, out var authenticationUri) || authenticationUri.Scheme is not ("http" or "https"))
+                throw new InvalidUrlException(authenticationEndpoint);
+
+            if (!Uri.TryCreate(authorizationTestEndpoint, UriKind.Absolute, out var authorizationUri) || authorizationUri.Scheme is not ("http" or "https"))
+                throw new InvalidUrlException(authorizationTestEndpoint);
+
             using var client = new HttpClient();
             using var request = new HttpRequestMessage(HttpMethod.Post, authenticationEndpoint);
 
@@ -73,6 +80,9 @@ public sealed class ApiTestFacade(
     {
         try
         {
+            if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+                throw new InvalidUrlException(address);
+
             var dtoString = LoadResponseDtoHelper.PrepareString(new LoadResponseDto());
             await docsWriter.WriteReport(dtoString);
             return dtoString;
@@ -87,6 +97,9 @@ public sealed class ApiTestFacade(
     {
         try
         {
+            if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+                throw new InvalidUrlException(address);
+
             var dtoString = RateLimitResponseDtoHelper.PrepareString(new RateLimitResponseDto());
             await docsWriter.WriteReport(dtoString);
             return dtoString;
@@ -104,6 +117,9 @@ public sealed class ApiTestFacade(
     {
         try
         {
+            if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+                throw new InvalidUrlException(address);
+
             using var client = new HttpClient();
             using var request = new HttpRequestMessage(new HttpMethod(method), address);
 

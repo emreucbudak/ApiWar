@@ -163,7 +163,8 @@ Both test commands reply `/<command> için bir seçenek belirtin.` when the opti
 | **Load** | `/api load <url> <request-count>` | Requires a URL and a positive integer. Sends no requests yet. Writes placeholder text. |
 | **Rate Limit** | `/api rate limit <url> <client-count>` | Requires a URL and a positive integer. Creates no clients and sends no requests yet. Writes placeholder text. |
 
-- `<url>` must be an absolute URL, such as `http://localhost:5000/health`. Load and Rate Limit accept it but do not use it yet.
+- `<url>` must be an absolute `http` or `https` URL, such as `http://localhost:5000/health`. Load and Rate Limit accept it but do not use it yet.
+- Every URL is checked before any request is sent. An invalid one, such as `localhost:5000` or `abc`, returns `Bir hatayla karşılaştık. Hata mesajı: Geçersiz URL: '<url>'. Adres http:// veya https:// ile başlayan tam bir adres olmalıdır.`
 - `<method>` is any HTTP method name, such as `GET`, `POST`, or `DELETE`.
 - Each request uses a new `HttpClient` with default settings. There is no custom timeout, header, or proxy.
 - The Endpoint and Authentication methods accept an optional `Dictionary<string, string>` in C# and send it as a JSON body. The console passes none, so console requests have no body.
@@ -194,7 +195,7 @@ Both test commands reply `/<command> için bir seçenek belirtin.` when the opti
 | **SQL Injection URL** | `/web sql injection url <url>` | Accepts a URL. Starts and closes Chromium without opening the URL. |
 | **SQL Injection Form** | `/web sql injection form <url>` | Accepts a URL. Starts and closes Chromium without opening the URL. |
 
-All six commands write placeholder text to the report file.
+All six commands write placeholder text to the report file. Login, Input, and both SQL Injection commands check their URL the same way as the API commands, before Chromium starts.
 
 ## Reporting
 
@@ -215,7 +216,7 @@ Planned formats include console output, JSON, Markdown, HTML, and SARIF. Each fi
 
 ## Known limitations
 
-- Errors are shown only as the exception message. A relative or malformed URL, an unreachable host, a DNS failure, or a missing Chromium installation produces an error line with no further detail.
+- Errors are shown only as the exception message. An unreachable host, a DNS failure, or a missing Chromium installation produces an error line with no further detail.
 - The console prints only text. There is no colored or tabular result view yet.
 - Requests use default `HttpClient` and Playwright settings. Timeouts, headers, credentials, and proxies cannot be configured.
 - The report path and the local list are not persisted between runs.
@@ -268,7 +269,7 @@ Session state lives in static classes: [`ConsoleContext`](ApiWar.Application/Con
 | Project | Depends on | Responsibility |
 |---|---|---|
 | **ApiWar.Domain** | — | Domain models, currently `Proxy` |
-| **ApiWar.Application** | Domain | Contracts, response DTOs, report helpers, and the static contexts |
+| **ApiWar.Application** | Domain | Contracts, response DTOs, report helpers, custom exceptions, and the static contexts |
 | **ApiWar.Infrastructure** | Application | Routing, test facades, the factory, HTTP and browser operations, list services, and the report writer |
 | **ApiWar.Console** | Application, Infrastructure | Dependency registration, the prompt loop, and console commands such as help and `/dosyayolu` |
 
@@ -307,6 +308,8 @@ ApiWar/
 │   │   ├── SessionResponseDto.cs
 │   │   ├── SqlInjectionFormResponseDto.cs
 │   │   └── SqlInjectionUrlResponseDto.cs
+│   ├── Exceptions/
+│   │   └── InvalidUrlException.cs
 │   ├── Helpers/
 │   │   └── <Category>ResponseDtoHelper.cs   # One helper per DTO above
 │   ├── Proxy/
@@ -383,6 +386,7 @@ flowchart LR
 - [x] Add Playwright and start Chromium in all six Web commands
 - [x] Navigate to the supplied address in Login and Input
 - [x] Add a response DTO and a report helper for every test category
+- [x] Validate test URLs with `InvalidUrlException`
 - [x] Set a session report path with `/dosyayolu` and append reports to a TXT file
 - [x] Format the endpoint report with Turkish labels
 - [x] Catch test errors and show them without closing the application
