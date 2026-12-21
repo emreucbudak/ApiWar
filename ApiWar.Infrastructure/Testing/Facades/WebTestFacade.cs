@@ -1,4 +1,5 @@
 using ApiWar.Application.Dtos;
+using ApiWar.Application.Exceptions;
 using ApiWar.Application.Helpers;
 using ApiWar.Application.Reporting;
 using ApiWar.Application.Testing.Facades;
@@ -43,6 +44,9 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
     {
         try
         {
+            if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+                throw new InvalidUrlException(address);
+
             using var playwright = await Playwright.CreateAsync();
             await using var browser = await playwright.Chromium.LaunchAsync();
             var page = await browser.NewPageAsync();
@@ -62,6 +66,9 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
     {
         try
         {
+            if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+                throw new InvalidUrlException(address);
+
             using var playwright = await Playwright.CreateAsync();
             await using var browser = await playwright.Chromium.LaunchAsync();
             var page = await browser.NewPageAsync();
@@ -115,6 +122,9 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
     {
         try
         {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+                throw new InvalidUrlException(url);
+
             using var playwright = await Playwright.CreateAsync();
             await using var browser = await playwright.Chromium.LaunchAsync();
 
@@ -132,6 +142,9 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
     {
         try
         {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+                throw new InvalidUrlException(url);
+
             using var playwright = await Playwright.CreateAsync();
             await using var browser = await playwright.Chromium.LaunchAsync();
 
