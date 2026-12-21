@@ -54,7 +54,7 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
         }
         catch (Exception ex)
         {
-            return ErrorMessage(ex);
+            return $"Bir hatayla karşılaştık. Hata mesajı: {ex.Message}";
         }
     }
 
@@ -73,7 +73,7 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
         }
         catch (Exception ex)
         {
-            return ErrorMessage(ex);
+            return $"Bir hatayla karşılaştık. Hata mesajı: {ex.Message}";
         }
     }
 
@@ -90,7 +90,7 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
         }
         catch (Exception ex)
         {
-            return ErrorMessage(ex);
+            return $"Bir hatayla karşılaştık. Hata mesajı: {ex.Message}";
         }
     }
 
@@ -107,7 +107,7 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
         }
         catch (Exception ex)
         {
-            return ErrorMessage(ex);
+            return $"Bir hatayla karşılaştık. Hata mesajı: {ex.Message}";
         }
     }
 
@@ -124,7 +124,7 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
         }
         catch (Exception ex)
         {
-            return ErrorMessage(ex);
+            return $"Bir hatayla karşılaştık. Hata mesajı: {ex.Message}";
         }
     }
 
@@ -141,12 +141,7 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
         }
         catch (Exception ex)
         {
-            return ErrorMessage(ex);
+            return $"Bir hatayla karşılaştık. Hata mesajı: {ex.Message}";
         }
-    }
-
-    private static string ErrorMessage(Exception exception)
-    {
-        return $"Bir hatayla karşılaştık. Hata mesajı: {exception.Message}";
     }
 }
