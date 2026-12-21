@@ -60,7 +60,7 @@ public sealed class ConsoleCommandDispatcher : IConsoleCommandDispatcher
             /web <seçenek>  Web sitesi testini seçer.
 
             Komut ile seçenek arasına bir boşluk koyun.
-            Örneğin, girdi testini seçmek için /web input yazın.
+            Örneğin, girdi testini çalıştırmak için /web input https://example.com yazın.
             """;
     }
 

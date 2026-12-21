@@ -194,7 +194,7 @@ Both test commands reply `/<command> için bir seçenek belirtin.` when the opti
 | **SQL Injection URL** | `/web sql injection url <url>` | Accepts a URL. Starts and closes Chromium without opening the URL. |
 | **SQL Injection Form** | `/web sql injection form <url>` | Accepts a URL. Starts and closes Chromium without opening the URL. |
 
-All six commands write placeholder text to the report file. The `/nasilkullanilir` example for `/web input` omits the address, but the command requires it.
+All six commands write placeholder text to the report file.
 
 ## Reporting
 
