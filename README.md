@@ -19,7 +19,7 @@
 
 ApiWar is a .NET 10 console application for testing APIs and web applications that you own or are allowed to test. You type slash commands at an interactive prompt. Help texts and messages are in Turkish. Test results are written as plain text to a report file that you choose for the session.
 
-The project is in early development. The command surface and the reporting pipeline are in place. Only the Endpoint test collects real result data today.
+The project is in early development. The command surface and the reporting pipeline are in place. Each test prints its report to the console and appends it to the report file. Only the Endpoint test collects real result data today.
 
 ## Project status
 
@@ -33,7 +33,8 @@ ApiWar recognizes **10 test categories**: four API tests and six Web tests.
 | Starts and closes headless Chromium without opening a page | Placeholder text | Session, Logout, SQL Injection URL, SQL Injection Form |
 | Sends no requests | Placeholder text | Load, Rate Limit |
 
-- **The console does not display test results.** Results go only to the [session report file](#session-report-file). A return to the `ApiWar =>` prompt means the command finished. It does not mean that a test passed.
+- **Each test prints its report to the console** and appends the same text to the [session report file](#session-report-file), if one is set.
+- **Errors do not close the application.** If a test fails, ApiWar prints `Bir hatayla karşılaştık. Hata mesajı: <message>` and returns to the prompt.
 - **Placeholder text** is the fixed word `Deneme`. It is written until the test collects data.
 - **The repository has no automated tests and no CI pipeline yet.**
 
@@ -98,7 +99,7 @@ ApiWar shows a banner and the `ApiWar =>` prompt. Press **Ctrl+C** to exit.
 
 ### Session report file
 
-Set the report file before you run tests. Without it, reports are discarded and no message is shown.
+Set the report file before you run tests if you want to keep the results. Without it, reports appear only in the console.
 
 ```text
 /dosyayolu raporlar/oturum
@@ -133,7 +134,7 @@ Use a local development API that you control. If its health endpoint listens at 
 /api endpoint http://localhost:5000/health GET
 ```
 
-The second command sends a real request and prints nothing. `raporlar/oturum.txt` then contains a report like this one. Values depend on your server.
+The second command sends a real request, prints a report like the one below, and appends the same text to `raporlar/oturum.txt`. Values depend on your server.
 
 ```text
 === ApiWar Endpoint Testi ===
@@ -202,6 +203,9 @@ Every test follows the same path:
 1. The facade fills the test's response DTO from [`ApiWar.Application/Dtos`](ApiWar.Application/Dtos).
 2. The matching static helper in [`ApiWar.Application/Helpers`](ApiWar.Application/Helpers), such as [`EndpointResponseDtoHelper`](ApiWar.Application/Helpers/EndpointResponseDtoHelper.cs), turns the DTO into text with `PrepareString`.
 3. [`DocsWriter`](ApiWar.Infrastructure/Reporting/DocsWriter.cs), the implementation of [`IDocsWriter`](ApiWar.Application/Reporting/IDocsWriter.cs), appends the text to the file stored in [`ConsoleContext.FilePath`](ApiWar.Application/Contexts/ConsoleContext.cs).
+4. The test method returns the same text. `ExecuteAsync` passes it to `CommandRouter`, and the prompt loop prints it.
+
+Each test method catches every exception and returns `Bir hatayla karşılaştık. Hata mesajı: <exception message>` instead of the report. Nothing is written to the report file for a failed test.
 
 There is one DTO and one helper for each of the 10 categories. Only `EndpointResponseDto` has fields. The other nine records are empty and their helpers return `Deneme`.
 
@@ -211,8 +215,8 @@ Planned formats include console output, JSON, Markdown, HTML, and SARIF. Each fi
 
 ## Known limitations
 
-- **Errors end the application.** Facades rethrow exceptions and the prompt loop does not catch them. A relative or malformed URL, an unreachable host, a DNS failure, or a missing Chromium installation stops ApiWar with a stack trace.
-- A report is written only when the test completes without an exception.
+- Errors are shown only as the exception message. A relative or malformed URL, an unreachable host, a DNS failure, or a missing Chromium installation produces an error line, and the failure is not recorded in the report file.
+- The console prints only text. There is no colored or tabular result view yet.
 - Requests use default `HttpClient` and Playwright settings. Timeouts, headers, credentials, and proxies cannot be configured.
 - The report path and the local list are not persisted between runs.
 
@@ -239,6 +243,8 @@ flowchart TD
     Helpers -->|Report text| Writer["DocsWriter"]
     Writer -->|Reads path| ConsoleCtx
     Writer -->|Appends| File["Session TXT file"]
+    Api -.->|Report or error text| Router
+    Web -.->|Report or error text| Router
 ```
 
 ### Dependency lifetimes
@@ -379,11 +385,12 @@ flowchart LR
 - [x] Add a response DTO and a report helper for every test category
 - [x] Set a session report path with `/dosyayolu` and append reports to a TXT file
 - [x] Format the endpoint report with Turkish labels
+- [x] Catch test errors and show them without closing the application
+- [x] Print test reports in the console
 
 ### Remaining work
 
-- [ ] Catch test errors and report them without closing the application
-- [ ] Display test results in the console
+- [ ] Record failed tests in the report file
 - [ ] Fill the remaining response DTOs and replace the placeholder helper text
 - [ ] Evaluate authentication responses and expected authorization outcomes
 - [ ] Share browser state through `WebContext` and verify login, session, and logout behavior
