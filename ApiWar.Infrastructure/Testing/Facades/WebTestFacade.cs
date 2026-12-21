@@ -36,11 +36,10 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
         if (task is null)
             return "Geçersiz seçenek.";
 
-        await task;
-        return string.Empty;
+        return await task;
     }
 
-    public async Task LoginAsync(string address)
+    public async Task<string> LoginAsync(string address)
     {
         try
         {
@@ -51,14 +50,15 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
 
             var dtoString = LoginResponseDtoHelper.PrepareString(new LoginResponseDto());
             await docsWriter.WriteReport(dtoString);
+            return dtoString;
         }
-        catch
+        catch (Exception ex)
         {
-            throw;
+            return ErrorMessage(ex);
         }
     }
 
-    public async Task InputAsync(string address)
+    public async Task<string> InputAsync(string address)
     {
         try
         {
@@ -69,14 +69,15 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
 
             var dtoString = InputResponseDtoHelper.PrepareString(new InputResponseDto());
             await docsWriter.WriteReport(dtoString);
+            return dtoString;
         }
-        catch
+        catch (Exception ex)
         {
-            throw;
+            return ErrorMessage(ex);
         }
     }
 
-    public async Task SessionAsync()
+    public async Task<string> SessionAsync()
     {
         try
         {
@@ -85,14 +86,15 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
 
             var dtoString = SessionResponseDtoHelper.PrepareString(new SessionResponseDto());
             await docsWriter.WriteReport(dtoString);
+            return dtoString;
         }
-        catch
+        catch (Exception ex)
         {
-            throw;
+            return ErrorMessage(ex);
         }
     }
 
-    public async Task LogoutAsync()
+    public async Task<string> LogoutAsync()
     {
         try
         {
@@ -101,14 +103,15 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
 
             var dtoString = LogoutResponseDtoHelper.PrepareString(new LogoutResponseDto());
             await docsWriter.WriteReport(dtoString);
+            return dtoString;
         }
-        catch
+        catch (Exception ex)
         {
-            throw;
+            return ErrorMessage(ex);
         }
     }
 
-    public async Task SqlInjectionUrlAsync(string url)
+    public async Task<string> SqlInjectionUrlAsync(string url)
     {
         try
         {
@@ -117,14 +120,15 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
 
             var dtoString = SqlInjectionUrlResponseDtoHelper.PrepareString(new SqlInjectionUrlResponseDto());
             await docsWriter.WriteReport(dtoString);
+            return dtoString;
         }
-        catch
+        catch (Exception ex)
         {
-            throw;
+            return ErrorMessage(ex);
         }
     }
 
-    public async Task SqlInjectionFormAsync(string url)
+    public async Task<string> SqlInjectionFormAsync(string url)
     {
         try
         {
@@ -133,10 +137,16 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
 
             var dtoString = SqlInjectionFormResponseDtoHelper.PrepareString(new SqlInjectionFormResponseDto());
             await docsWriter.WriteReport(dtoString);
+            return dtoString;
         }
-        catch
+        catch (Exception ex)
         {
-            throw;
+            return ErrorMessage(ex);
         }
+    }
+
+    private static string ErrorMessage(Exception exception)
+    {
+        return $"Bir hatayla karşılaştık. Hata mesajı: {exception.Message}";
     }
 }

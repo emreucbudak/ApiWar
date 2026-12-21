@@ -40,11 +40,10 @@ public sealed class ApiTestFacade(
         if (task is null)
             return "Geçersiz seçenek.";
 
-        await task;
-        return string.Empty;
+        return await task;
     }
 
-    public async Task AuthenticationAndAuthorizationAsync(
+    public async Task<string> AuthenticationAndAuthorizationAsync(
         string authenticationEndpoint,
         string authorizationTestEndpoint,
         Dictionary<string, string>? authenticationParameters = null)
@@ -62,26 +61,43 @@ public sealed class ApiTestFacade(
             var dtoString = AuthenticationAndAuthorizationResponseDtoHelper.PrepareString(
                 new AuthenticationAndAuthorizationResponseDto());
             await docsWriter.WriteReport(dtoString);
+            return dtoString;
         }
-        catch
+        catch (Exception ex)
         {
-            throw;
+            return ErrorMessage(ex);
         }
     }
 
-    public async Task LoadAsync(int requestCount)
+    public async Task<string> LoadAsync(int requestCount)
     {
-        var dtoString = LoadResponseDtoHelper.PrepareString(new LoadResponseDto());
-        await docsWriter.WriteReport(dtoString);
+        try
+        {
+            var dtoString = LoadResponseDtoHelper.PrepareString(new LoadResponseDto());
+            await docsWriter.WriteReport(dtoString);
+            return dtoString;
+        }
+        catch (Exception ex)
+        {
+            return ErrorMessage(ex);
+        }
     }
 
-    public async Task RateLimitAsync(int clientCount)
+    public async Task<string> RateLimitAsync(int clientCount)
     {
-        var dtoString = RateLimitResponseDtoHelper.PrepareString(new RateLimitResponseDto());
-        await docsWriter.WriteReport(dtoString);
+        try
+        {
+            var dtoString = RateLimitResponseDtoHelper.PrepareString(new RateLimitResponseDto());
+            await docsWriter.WriteReport(dtoString);
+            return dtoString;
+        }
+        catch (Exception ex)
+        {
+            return ErrorMessage(ex);
+        }
     }
 
-    public async Task<EndpointResponseDto> EndpointAsync(
+    public async Task<string> EndpointAsync(
         string address,
         string method,
         Dictionary<string, string>? bodyParameters = null)
@@ -111,11 +127,16 @@ public sealed class ApiTestFacade(
 
             var dtoString = EndpointResponseDtoHelper.PrepareString(dto);
             await docsWriter.WriteReport(dtoString);
-            return dto;
+            return dtoString;
         }
-        catch
+        catch (Exception ex)
         {
-            throw;
+            return ErrorMessage(ex);
         }
+    }
+
+    private static string ErrorMessage(Exception exception)
+    {
+        return $"Bir hatayla karşılaştık. Hata mesajı: {exception.Message}";
     }
 }
