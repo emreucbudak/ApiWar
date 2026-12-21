@@ -23,15 +23,15 @@ public sealed class ApiTestFacade(
             _ when parts is [var authOption, var authenticationEndpoint, var authorizationTestEndpoint]
                 && authOption.Equals("authentication", StringComparison.OrdinalIgnoreCase)
                 => AuthenticationAndAuthorizationAsync(authenticationEndpoint, authorizationTestEndpoint),
-            _ when parts is [var load, var requests]
+            _ when parts is [var load, var loadAddress, var requests]
                 && load.Equals("load", StringComparison.OrdinalIgnoreCase)
                 && int.TryParse(requests, out var requestCount) && requestCount > 0
-                => LoadAsync(requestCount),
-            _ when parts is [var rate, var limit, var count]
+                => LoadAsync(loadAddress, requestCount),
+            _ when parts is [var rate, var limit, var rateLimitAddress, var count]
                 && rate.Equals("rate", StringComparison.OrdinalIgnoreCase)
                 && limit.Equals("limit", StringComparison.OrdinalIgnoreCase)
                 && int.TryParse(count, out var clientCount) && clientCount > 0
-                => RateLimitAsync(clientCount),
+                => RateLimitAsync(rateLimitAddress, clientCount),
             _ when parts is [var option, var address, var method]
                 && option.Equals("endpoint", StringComparison.OrdinalIgnoreCase) => EndpointAsync(address, method),
             _ => null,
@@ -69,7 +69,7 @@ public sealed class ApiTestFacade(
         }
     }
 
-    public async Task<string> LoadAsync(int requestCount)
+    public async Task<string> LoadAsync(string address, int requestCount)
     {
         try
         {
@@ -83,7 +83,7 @@ public sealed class ApiTestFacade(
         }
     }
 
-    public async Task<string> RateLimitAsync(int clientCount)
+    public async Task<string> RateLimitAsync(string address, int clientCount)
     {
         try
         {
