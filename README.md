@@ -205,7 +205,7 @@ Every test follows the same path:
 3. [`DocsWriter`](ApiWar.Infrastructure/Reporting/DocsWriter.cs), the implementation of [`IDocsWriter`](ApiWar.Application/Reporting/IDocsWriter.cs), appends the text to the file stored in [`ConsoleContext.FilePath`](ApiWar.Application/Contexts/ConsoleContext.cs).
 4. The test method returns the same text. `ExecuteAsync` passes it to `CommandRouter`, and the prompt loop prints it.
 
-Each test method catches every exception and returns `Bir hatayla karşılaştık. Hata mesajı: <exception message>` instead of the report. Nothing is written to the report file for a failed test.
+Each test method catches every exception and returns `Bir hatayla karşılaştık. Hata mesajı: <exception message>` instead of the report. By design, failed tests appear only in the console and are not written to the report file.
 
 There is one DTO and one helper for each of the 10 categories. Only `EndpointResponseDto` has fields. The other nine records are empty and their helpers return `Deneme`.
 
@@ -215,7 +215,7 @@ Planned formats include console output, JSON, Markdown, HTML, and SARIF. Each fi
 
 ## Known limitations
 
-- Errors are shown only as the exception message. A relative or malformed URL, an unreachable host, a DNS failure, or a missing Chromium installation produces an error line, and the failure is not recorded in the report file.
+- Errors are shown only as the exception message. A relative or malformed URL, an unreachable host, a DNS failure, or a missing Chromium installation produces an error line with no further detail.
 - The console prints only text. There is no colored or tabular result view yet.
 - Requests use default `HttpClient` and Playwright settings. Timeouts, headers, credentials, and proxies cannot be configured.
 - The report path and the local list are not persisted between runs.
@@ -390,7 +390,6 @@ flowchart LR
 
 ### Remaining work
 
-- [ ] Record failed tests in the report file
 - [ ] Fill the remaining response DTOs and replace the placeholder helper text
 - [ ] Evaluate authentication responses and expected authorization outcomes
 - [ ] Share browser state through `WebContext` and verify login, session, and logout behavior
