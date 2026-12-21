@@ -160,10 +160,10 @@ Both test commands reply `/<command> için bir seçenek belirtin.` when the opti
 |---|---|---|
 | **Endpoint** | `/api endpoint <url> <method>` | **Implemented.** Sends the request, measures the response, and writes a formatted report. |
 | **Authentication and Authorization** | `/api authentication <authentication-url> <authorization-url>` | Requires both URLs. Sends a POST to the first URL only. The response and access permissions are not checked. Writes placeholder text. |
-| **Load** | `/api load <request-count>` | Requires a positive integer. Sends no requests. Writes placeholder text. |
-| **Rate Limit** | `/api rate limit <client-count>` | Requires a positive integer. Creates no clients and sends no requests. Writes placeholder text. |
+| **Load** | `/api load <url> <request-count>` | Requires a URL and a positive integer. Sends no requests yet. Writes placeholder text. |
+| **Rate Limit** | `/api rate limit <url> <client-count>` | Requires a URL and a positive integer. Creates no clients and sends no requests yet. Writes placeholder text. |
 
-- `<url>` must be an absolute URL, such as `http://localhost:5000/health`.
+- `<url>` must be an absolute URL, such as `http://localhost:5000/health`. Load and Rate Limit accept it but do not use it yet.
 - `<method>` is any HTTP method name, such as `GET`, `POST`, or `DELETE`.
 - Each request uses a new `HttpClient` with default settings. There is no custom timeout, header, or proxy.
 - The Endpoint and Authentication methods accept an optional `Dictionary<string, string>` in C# and send it as a JSON body. The console passes none, so console requests have no body.
