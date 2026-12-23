@@ -13,6 +13,8 @@ public sealed class ApiTestFacade(
     ILoadCheckService loadCheckService,
     IDocsWriter docsWriter) : ITestFacade
 {
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(50);
+
     public async Task<string> ExecuteAsync(string command, string parameter)
     {
         if (string.IsNullOrWhiteSpace(parameter))
@@ -57,7 +59,7 @@ public sealed class ApiTestFacade(
             if (!Uri.TryCreate(authorizationTestEndpoint, UriKind.Absolute, out var authorizationUri) || authorizationUri.Scheme is not ("http" or "https"))
                 throw new InvalidUrlException(authorizationTestEndpoint);
 
-            using var client = new HttpClient();
+            using var client = new HttpClient { Timeout = RequestTimeout };
             using var request = new HttpRequestMessage(HttpMethod.Post, authenticationEndpoint);
 
             if (authenticationParameters is not null)
@@ -117,7 +119,7 @@ public sealed class ApiTestFacade(
             if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
                 throw new InvalidUrlException(address);
 
-            using var client = new HttpClient();
+            using var client = new HttpClient { Timeout = RequestTimeout };
             using var request = new HttpRequestMessage(new HttpMethod(method), address);
 
             if (bodyParameters is not null)
