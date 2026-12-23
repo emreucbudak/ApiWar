@@ -90,9 +90,25 @@ public sealed class ApiTestFacade(
             for (var i = 0; i < tasks.Length; i++)
                 tasks[i] = SendGetAsync(client, address);
 
-            await Task.WhenAll(tasks);
+            var results = await Task.WhenAll(tasks);
+            var responseTimes = results.Select(result => result.ResponseTimeMs).Order().ToArray();
+            var successfulRequests = results.Count(result => result.StatusCode is >= 200 and <= 299);
 
-            var dtoString = LoadResponseDtoHelper.PrepareString(new LoadResponseDto());
+            var dto = new LoadResponseDto
+            {
+                Address = address,
+                TotalRequests = requestCount,
+                SuccessfulRequests = successfulRequests,
+                FailedRequests = requestCount - successfulRequests,
+                SuccessRate = successfulRequests * 100.0 / requestCount,
+                AverageResponseTimeMs = responseTimes.Average(),
+                MinResponseTimeMs = responseTimes[0],
+                MaxResponseTimeMs = responseTimes[^1],
+                P50ResponseTimeMs = responseTimes[(int)Math.Ceiling(requestCount * 0.5m) - 1],
+                P90ResponseTimeMs = responseTimes[(int)Math.Ceiling(requestCount * 0.9m) - 1],
+            };
+
+            var dtoString = LoadResponseDtoHelper.PrepareString(dto);
             return await docsWriter.WriteReport(dtoString);
         }
         catch (Exception ex)

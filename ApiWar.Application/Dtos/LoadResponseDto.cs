@@ -9,6 +9,7 @@ public sealed record LoadResponseDto
     public double AverageResponseTimeMs { get; init; }
     public double MinResponseTimeMs { get; init; }
     public double MaxResponseTimeMs { get; init; }
-    public double TotalDurationMs { get; init; }
+    public double P50ResponseTimeMs { get; init; }
+    public double P90ResponseTimeMs { get; init; }
     public double SuccessRate { get; init; }
 }

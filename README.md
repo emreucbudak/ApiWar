@@ -19,7 +19,7 @@
 
 ApiWar is a .NET 10 console application for testing APIs and web applications that you own or are allowed to test. You type slash commands at an interactive prompt. Help texts and messages are in Turkish. Test results are written as plain text files to a report folder that you choose for the session.
 
-The project is in early development. The command surface and the reporting pipeline are in place. Each test prints its report to the console and saves it to a new TXT file in the report folder. Only the Endpoint and Rate Limit tests collect real result data today.
+The project is in early development. The command surface and the reporting pipeline are in place. Each test prints its report to the console and saves it to a new TXT file in the report folder. Only the Endpoint, Load, and Rate Limit tests collect real result data today.
 
 ## Project status
 
@@ -28,11 +28,11 @@ ApiWar recognizes **10 test categories**: four API tests and six Web tests.
 | Current behavior | Report content | Categories |
 |---|---|---|
 | Sends an HTTP request and measures the response | Formatted Turkish endpoint report | Endpoint |
+| Sends the given number of GET requests at the same time and measures success and response times | Formatted Turkish load report | Load |
 | Sends the given number of GET requests at the same time and checks for throttling | Formatted Turkish rate limit report | Rate Limit |
 | Sends an HTTP POST without evaluating the response | Empty-result report | Authentication and Authorization |
 | Opens headless Chromium and navigates to the supplied address | Empty-result report | Login, Input |
 | Starts and closes headless Chromium without opening a page | Empty-result report | Session, Logout, SQL Injection URL, SQL Injection Form |
-| Sends the given number of GET requests at the same time without evaluating the responses | Empty-result report | Load |
 
 - **Each test prints its report to the console** and saves the same text to a new TXT file in the [session report folder](#session-report-folder), if one is set.
 - **Errors do not close the application.** If a test fails, ApiWar prints `Bir hatayla karşılaştık. Hata mesajı: <message>` and returns to the prompt.
@@ -156,19 +156,19 @@ Both test commands reply `/<command> için bir seçenek belirtin.` when the opti
 
 ### API testing
 
-[`ApiTestFacade`](ApiWar.Infrastructure/Testing/Facades/ApiTestFacade.cs) handles four categories. **All four send real HTTP requests.** Only Endpoint and Rate Limit evaluate the responses.
+[`ApiTestFacade`](ApiWar.Infrastructure/Testing/Facades/ApiTestFacade.cs) handles four categories. **All four send real HTTP requests.** Only Authentication and Authorization does not evaluate the response yet.
 
 | Category | Command | Current behavior |
 |---|---|---|
 | **Endpoint** | `/api endpoint <url> <method>` | **Implemented.** Sends the request, measures the response, and writes a formatted report. |
 | **Authentication and Authorization** | `/api authentication <authentication-url> <authorization-url>` | Requires both URLs. Sends a POST to the first URL only. The response and access permissions are not checked. Writes an empty-result report. |
-| **Load** | `/api load <url> <request-count>` | Requires a URL and a positive integer. Sends that many GET requests at the same time and waits for all of them. The responses are not evaluated yet. Writes an empty-result report. |
+| **Load** | `/api load <url> <request-count>` | Requires a URL and a positive integer. **Implemented.** Sends that many GET requests at the same time and waits for all of them. Writes a formatted report. |
 | **Rate Limit** | `/api rate limit <url> <client-count>` | Requires a URL and a positive integer. **Implemented.** Sends one GET request per client at the same time and waits for all of them. Writes a formatted report. |
 
 - `<url>` must be an absolute `http` or `https` URL, such as `http://localhost:5000/health`.
 - Every URL is checked before any request is sent. An invalid one, such as `localhost:5000` or `abc`, returns `Bir hatayla karşılaştık. Hata mesajı: Geçersiz URL: '<url>'. Adres http:// veya https:// ile başlayan tam bir adres olmalıdır.`
 - `<method>` is any HTTP method name, such as `GET`, `POST`, or `DELETE`. A malformed one, such as `GE@T`, returns `Geçersiz HTTP metodu: 'GE@T'. Örnek: GET, POST`.
-- Load and Rate Limit have no upper limit on the number of requests. If any request fails, the command returns the error instead of a report.
+- Load and Rate Limit have no upper limit on the number of requests. If any request gets no response, for example because of a connection error or a timeout, the command returns the error instead of a report.
 - Each command creates one `HttpClient` with a 50-second timeout. Load and Rate Limit share it across all their requests. If the target does not answer in time, the error is `Site istenen sürede cevap vermedi: <url>`. There is no custom header or proxy.
 - The Endpoint and Authentication methods accept an optional `Dictionary<string, string>` in C# and send it as a JSON body. The console passes none, so console requests have no body.
 
@@ -184,6 +184,18 @@ Both test commands reply `/<command> için bir seçenek belirtin.` when the opti
 | `ResponseTimeMs` | Time spent in `SendAsync`, including response buffering | `Yanıt süresi` (two decimals) |
 | `ContentType` | Content-Type header, if present | `İçerik türü` (`Belirtilmedi` if missing) |
 | `ResponseBody` | Response body as text | `Yanıt gövdesi` (`(Boş)` if empty) |
+
+#### Load response
+
+[`LoadAsync`](ApiWar.Infrastructure/Testing/Facades/ApiTestFacade.cs) builds a [`LoadResponseDto`](ApiWar.Application/Dtos/LoadResponseDto.cs) after all requests finish.
+
+| Fields | Meaning | Report label |
+|---|---|---|
+| `Address`, `TotalRequests` | URL and request count from the command | `İstek adresi`, `Toplam istek sayısı` |
+| `SuccessfulRequests`, `FailedRequests` | Responses with a status inside and outside the 200–299 range | `Başarılı istek sayısı`, `Başarısız istek sayısı` |
+| `SuccessRate` | Successful requests as a percentage of all requests | `Başarı oranı` (two decimals) |
+| `AverageResponseTimeMs`, `MinResponseTimeMs`, `MaxResponseTimeMs` | Average, shortest, and longest response time | `Ortalama yanıt süresi`, `En kısa yanıt süresi`, `En uzun yanıt süresi` (two decimals) |
+| `P50ResponseTimeMs`, `P90ResponseTimeMs` | Response time that 50% and 90% of the requests did not exceed | Not shown in the report yet |
 
 #### Rate Limit response
 
@@ -221,7 +233,7 @@ Every test follows the same path:
 
 Each test method catches every exception and returns `Bir hatayla karşılaştık. Hata mesajı: <exception message>` instead of the report. By design, failed tests appear only in the console and are not written to a report file.
 
-There is one DTO and one helper for each of the 10 categories. All 10 DTOs define their result fields, and every helper formats them with Turkish labels. Only the Endpoint and Rate Limit tests fill their DTOs. The other eight tests pass an empty DTO, so their helpers return the title and `Henüz sonuç verisi yok.`
+There is one DTO and one helper for each of the 10 categories. All 10 DTOs define their result fields, and every helper formats them with Turkish labels. Only the Endpoint, Load, and Rate Limit tests fill their DTOs. The other seven tests pass an empty DTO, so their helpers return the title and `Henüz sonuç verisi yok.`
 
 Reports are plain text. **Response bodies are written unmasked.** Treat report files as sensitive if the target returns tokens or personal data.
 
@@ -399,6 +411,7 @@ flowchart LR
 - [x] Send endpoint requests and build `EndpointResponseDto`
 - [x] Send the authentication POST request
 - [x] Send concurrent Load and Rate Limit requests through `LoadCheckService`
+- [x] Measure the success rate and response times in Load
 - [x] Detect throttling and measure the average response time in Rate Limit
 - [x] Add Playwright and start Chromium in all six Web commands
 - [x] Navigate to the supplied address in Login and Input
@@ -413,11 +426,11 @@ flowchart LR
 
 ### Remaining work
 
-- [ ] Fill the remaining eight response DTOs with real test results
+- [ ] Fill the remaining seven response DTOs with real test results
 - [ ] Evaluate authentication responses and expected authorization outcomes
 - [ ] Share browser state through `WebContext` and verify login, session, and logout behavior
 - [ ] Implement Input, SQL Injection URL, and SQL Injection Form checks
-- [ ] Evaluate Load responses
+- [ ] Show the P50 and P90 response times in the Load report
 - [ ] Route requests through the local list
 - [ ] Add reusable target configuration, request limits, and timeouts
 - [ ] Compare responses against a baseline
