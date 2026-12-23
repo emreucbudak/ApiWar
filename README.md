@@ -167,7 +167,7 @@ Both test commands reply `/<command> için bir seçenek belirtin.` when the opti
 - `<url>` must be an absolute `http` or `https` URL, such as `http://localhost:5000/health`. Load and Rate Limit accept it but do not use it yet.
 - Every URL is checked before any request is sent. An invalid one, such as `localhost:5000` or `abc`, returns `Bir hatayla karşılaştık. Hata mesajı: Geçersiz URL: '<url>'. Adres http:// veya https:// ile başlayan tam bir adres olmalıdır.`
 - `<method>` is any HTTP method name, such as `GET`, `POST`, or `DELETE`.
-- Each request uses a new `HttpClient` with default settings. There is no custom timeout, header, or proxy.
+- Each request uses a new `HttpClient` with a 50-second timeout. There is no custom header or proxy.
 - The Endpoint and Authentication methods accept an optional `Dictionary<string, string>` in C# and send it as a JSON body. The console passes none, so console requests have no body.
 
 #### Endpoint response
@@ -219,7 +219,7 @@ Planned formats include console output, JSON, Markdown, HTML, and SARIF. Each fi
 
 - Errors are shown only as the exception message. An unreachable host, a DNS failure, or a missing Chromium installation produces an error line with no further detail.
 - The console prints only text. There is no colored or tabular result view yet.
-- Requests use default `HttpClient` and Playwright settings. Timeouts, headers, credentials, and proxies cannot be configured.
+- HTTP requests time out after 50 seconds. Browser pages use default Playwright settings. Timeouts, headers, credentials, and proxies cannot be configured from the console.
 - The report path and the local list are not persisted between runs.
 
 ## Architecture
