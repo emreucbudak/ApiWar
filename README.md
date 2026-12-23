@@ -91,8 +91,8 @@ ApiWar shows a banner and the `ApiWar =>` prompt. Press **Ctrl+C** to exit.
 | `/nasilkullanilir` | Show the commands with usage examples. |
 | `/neyapar` | Describe the purpose of ApiWar. |
 | `/dosyayolu <folder-path>` | Set the folder where each test opens a new TXT report for this session. |
-| `/proxyyukle <file-path>` | Load a local list into memory. |
-| `/proxytemizle` | Clear the in-memory list. The source file is not changed. |
+| `/proxyyukle <file-path>` | Load a proxy list into memory. |
+| `/proxytemizle` | Clear the in-memory proxy list. The source file is not changed. |
 | `/api <option> [arguments]` | Run an [API test](#api-testing). |
 | `/web <option> [arguments]` | Run a [Web test](#web-testing). |
 
@@ -116,9 +116,9 @@ ApiWar replies `Dosya yolu ayarlandı: raporlar`.
 - If the file cannot be written, the report still appears in the console, followed by `Uyarı: Rapor dosyaya yazılamadı.` and the reason.
 - The path is kept in memory only. Set it again each time you start ApiWar. You can run `/dosyayolu` again at any time to switch folders.
 
-### Local list
+### Proxy list
 
-`/proxyyukle` reads a local text file with one entry per line and keeps the entries in memory.
+`/proxyyukle` reads a local text file with one proxy per line and keeps the proxies in memory.
 
 - Blank lines are skipped and surrounding whitespace is trimmed. Entries are not validated.
 - Network paths are rejected with `Yerel bir dosya seçin.`
@@ -164,7 +164,7 @@ Both test commands reply `/<command> için bir seçenek belirtin.` when the opti
 |---|---|---|
 | **Endpoint** | `/api endpoint <url> <method>` | **Implemented.** Sends the request, measures the response, and writes a formatted report. |
 | **Authentication and Authorization** | `/api authentication <authentication-url> <authorization-url>` | Requires both URLs. Sends a POST to the first URL only. The response and access permissions are not checked. Writes an empty-result report. |
-| **Load** | `/api load <url> <request-count>` | Requires a URL and a positive integer. **Implemented.** Sends that many GET requests at the same time, through the [local list](#local-list) if one is loaded, and waits for all of them. Writes a formatted report. |
+| **Load** | `/api load <url> <request-count>` | Requires a URL and a positive integer. **Implemented.** Sends that many GET requests at the same time, through the [proxy list](#proxy-list) if one is loaded, and waits for all of them. Writes a formatted report. |
 | **Rate Limit** | `/api rate limit <url> <client-count>` | Requires a URL and a positive integer. **Implemented.** Sends one GET request per client at the same time and waits for all of them. Writes a formatted report. |
 
 - `<url>` must be an absolute `http` or `https` URL, such as `http://localhost:5000/health`.
@@ -246,7 +246,7 @@ Planned formats include console output, JSON, Markdown, HTML, and SARIF. Each fi
 - Errors are shown only as the exception message. An unreachable host, a DNS failure, or a missing Chromium installation produces an error line with no further detail. Load and Rate Limit write a report instead, without the reason for each unanswered request.
 - The console prints only text. There is no colored or tabular result view yet.
 - HTTP requests time out after 50 seconds. Browser pages use default Playwright settings. Timeouts, headers, and credentials cannot be configured from the console. Only Load can use proxies.
-- The report path and the local list are not persisted between runs.
+- The report path and the proxy list are not persisted between runs.
 
 ## Architecture
 
@@ -290,7 +290,7 @@ flowchart TD
 - `WebTestFacade` receives `IDocsWriter`.
 - `ILoadCheckService` declares `CreateControls(int count)`. [`LoadCheckService`](ApiWar.Infrastructure/Testing/Services/LoadCheckService.cs) returns an empty `Task<RequestResult>` array of that length. Load and Rate Limit fill it with requests.
 
-Session state lives in static classes: [`ConsoleContext`](ApiWar.Application/Contexts/ConsoleContext.cs) holds the report path, [`ProxyContext`](ApiWar.Application/Contexts/ProxyContext.cs) holds the read-only local list, and `WebContext` is empty.
+Session state lives in static classes: [`ConsoleContext`](ApiWar.Application/Contexts/ConsoleContext.cs) holds the report path, [`ProxyContext`](ApiWar.Application/Contexts/ProxyContext.cs) holds the read-only proxy list, and `WebContext` is empty.
 
 ### Project responsibilities
 
@@ -410,12 +410,12 @@ flowchart LR
 - [x] Create the four-project .NET 10 solution and the interactive Turkish console
 - [x] Route slash commands through `CommandRouter`
 - [x] Resolve transient facades through a singleton factory and two delegates
-- [x] Load, clear, and rotate a local list in memory
+- [x] Load, clear, and rotate a proxy list in memory
 - [x] Send endpoint requests and build `EndpointResponseDto`
 - [x] Send the authentication POST request
 - [x] Send concurrent Load and Rate Limit requests through `LoadCheckService`
 - [x] Measure the success rate and response times in Load
-- [x] Route Load requests through the local list
+- [x] Route Load requests through the proxy list
 - [x] Keep Load and Rate Limit running when a request gets no response
 - [x] Detect throttling and measure the average response time in Rate Limit
 - [x] Add Playwright and start Chromium in all six Web commands
@@ -435,7 +435,7 @@ flowchart LR
 - [ ] Evaluate authentication responses and expected authorization outcomes
 - [ ] Share browser state through `WebContext` and verify login, session, and logout behavior
 - [ ] Implement Input, SQL Injection URL, and SQL Injection Form checks
-- [ ] Route the other tests through the local list and support proxy credentials
+- [ ] Route the other tests through the proxy list and support proxy credentials
 - [ ] Add reusable target configuration, request limits, and timeouts
 - [ ] Compare responses against a baseline
 - [ ] Add structured report formats and mask sensitive values
