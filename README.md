@@ -19,7 +19,7 @@
 
 ApiWar is a .NET 10 console application for testing APIs and web applications that you own or are allowed to test. You type slash commands at an interactive prompt. Help texts and messages are in Turkish. Test results are written as plain text files to a report folder that you choose for the session.
 
-The project is in early development. The command surface and the reporting pipeline are in place. Each test prints its report to the console and saves it to a new TXT file in the report folder. Only the Endpoint test collects real result data today.
+The project is in early development. The command surface and the reporting pipeline are in place. Each test prints its report to the console and saves it to a new TXT file in the report folder. Only the Endpoint and Rate Limit tests collect real result data today.
 
 ## Project status
 
@@ -28,10 +28,11 @@ ApiWar recognizes **10 test categories**: four API tests and six Web tests.
 | Current behavior | Report content | Categories |
 |---|---|---|
 | Sends an HTTP request and measures the response | Formatted Turkish endpoint report | Endpoint |
+| Sends the given number of GET requests at the same time and checks for throttling | Formatted Turkish rate limit report | Rate Limit |
 | Sends an HTTP POST without evaluating the response | Empty-result report | Authentication and Authorization |
 | Opens headless Chromium and navigates to the supplied address | Empty-result report | Login, Input |
 | Starts and closes headless Chromium without opening a page | Empty-result report | Session, Logout, SQL Injection URL, SQL Injection Form |
-| Sends the given number of GET requests at the same time without evaluating the responses | Empty-result report | Load, Rate Limit |
+| Sends the given number of GET requests at the same time without evaluating the responses | Empty-result report | Load |
 
 - **Each test prints its report to the console** and saves the same text to a new TXT file in the [session report folder](#session-report-folder), if one is set.
 - **Errors do not close the application.** If a test fails, ApiWar prints `Bir hatayla karşılaştık. Hata mesajı: <message>` and returns to the prompt.
@@ -155,14 +156,14 @@ Both test commands reply `/<command> için bir seçenek belirtin.` when the opti
 
 ### API testing
 
-[`ApiTestFacade`](ApiWar.Infrastructure/Testing/Facades/ApiTestFacade.cs) handles four categories. **All four send real HTTP requests.** Only Endpoint evaluates the response.
+[`ApiTestFacade`](ApiWar.Infrastructure/Testing/Facades/ApiTestFacade.cs) handles four categories. **All four send real HTTP requests.** Only Endpoint and Rate Limit evaluate the responses.
 
 | Category | Command | Current behavior |
 |---|---|---|
 | **Endpoint** | `/api endpoint <url> <method>` | **Implemented.** Sends the request, measures the response, and writes a formatted report. |
 | **Authentication and Authorization** | `/api authentication <authentication-url> <authorization-url>` | Requires both URLs. Sends a POST to the first URL only. The response and access permissions are not checked. Writes an empty-result report. |
 | **Load** | `/api load <url> <request-count>` | Requires a URL and a positive integer. Sends that many GET requests at the same time and waits for all of them. The responses are not evaluated yet. Writes an empty-result report. |
-| **Rate Limit** | `/api rate limit <url> <client-count>` | Requires a URL and a positive integer. Sends one GET request per client at the same time and waits for all of them. Throttling is not detected yet. Writes an empty-result report. |
+| **Rate Limit** | `/api rate limit <url> <client-count>` | Requires a URL and a positive integer. **Implemented.** Sends one GET request per client at the same time and waits for all of them. Writes a formatted report. |
 
 - `<url>` must be an absolute `http` or `https` URL, such as `http://localhost:5000/health`.
 - Every URL is checked before any request is sent. An invalid one, such as `localhost:5000` or `abc`, returns `Bir hatayla karşılaştık. Hata mesajı: Geçersiz URL: '<url>'. Adres http:// veya https:// ile başlayan tam bir adres olmalıdır.`
@@ -183,6 +184,16 @@ Both test commands reply `/<command> için bir seçenek belirtin.` when the opti
 | `ResponseTimeMs` | Time spent in `SendAsync`, including response buffering | `Yanıt süresi` (two decimals) |
 | `ContentType` | Content-Type header, if present | `İçerik türü` (`Belirtilmedi` if missing) |
 | `ResponseBody` | Response body as text | `Yanıt gövdesi` (`(Boş)` if empty) |
+
+#### Rate Limit response
+
+[`RateLimitAsync`](ApiWar.Infrastructure/Testing/Facades/ApiTestFacade.cs) builds a [`RateLimitResponseDto`](ApiWar.Application/Dtos/RateLimitResponseDto.cs) after all requests finish.
+
+| Fields | Meaning | Report label |
+|---|---|---|
+| `Address`, `ClientCount` | URL and client count from the command | `İstek adresi`, `İstemci sayısı` |
+| `IsRateLimited` | Whether at least one response has status 429 | `İstekler sınırlandırıldı mı?` (`Evet` or `Hayır`) |
+| `AverageResponseTimeMs` | Average response time of all requests | `Ortalama yanıt süresi` (two decimals) |
 
 ### Web testing
 
@@ -210,7 +221,7 @@ Every test follows the same path:
 
 Each test method catches every exception and returns `Bir hatayla karşılaştık. Hata mesajı: <exception message>` instead of the report. By design, failed tests appear only in the console and are not written to a report file.
 
-There is one DTO and one helper for each of the 10 categories. All 10 DTOs define their result fields, and every helper formats them with Turkish labels. Only the Endpoint test fills its DTO. The other nine tests pass an empty DTO, so their helpers return the title and `Henüz sonuç verisi yok.`
+There is one DTO and one helper for each of the 10 categories. All 10 DTOs define their result fields, and every helper formats them with Turkish labels. Only the Endpoint and Rate Limit tests fill their DTOs. The other eight tests pass an empty DTO, so their helpers return the title and `Henüz sonuç verisi yok.`
 
 Reports are plain text. **Response bodies are written unmasked.** Treat report files as sensitive if the target returns tokens or personal data.
 
@@ -262,7 +273,7 @@ flowchart TD
 
 - `ApiTestFacade` receives [`ILoadCheckService`](ApiWar.Application/Testing/Services/ILoadCheckService.cs) and `IDocsWriter`.
 - `WebTestFacade` receives `IDocsWriter`.
-- `ILoadCheckService` declares `CreateControls(int count)`. [`LoadCheckService`](ApiWar.Infrastructure/Testing/Services/LoadCheckService.cs) returns an empty `Task` array of that length. Load and Rate Limit fill it with requests.
+- `ILoadCheckService` declares `CreateControls(int count)`. [`LoadCheckService`](ApiWar.Infrastructure/Testing/Services/LoadCheckService.cs) returns an empty `Task<RequestResult>` array of that length. Load and Rate Limit fill it with requests.
 
 Session state lives in static classes: [`ConsoleContext`](ApiWar.Application/Contexts/ConsoleContext.cs) holds the report path, [`ProxyContext`](ApiWar.Application/Contexts/ProxyContext.cs) holds the read-only local list, and `WebContext` is empty.
 
@@ -327,7 +338,8 @@ ApiWar/
 │   │   ├── Factories/
 │   │   │   └── ITestFacadeFactory.cs
 │   │   └── Services/
-│   │       └── ILoadCheckService.cs
+│   │       ├── ILoadCheckService.cs
+│   │       └── RequestResult.cs
 │   └── ApiWar.Application.csproj
 │
 ├── ApiWar.Domain/
@@ -387,6 +399,7 @@ flowchart LR
 - [x] Send endpoint requests and build `EndpointResponseDto`
 - [x] Send the authentication POST request
 - [x] Send concurrent Load and Rate Limit requests through `LoadCheckService`
+- [x] Detect throttling and measure the average response time in Rate Limit
 - [x] Add Playwright and start Chromium in all six Web commands
 - [x] Navigate to the supplied address in Login and Input
 - [x] Add a response DTO and a report helper for every test category
@@ -400,11 +413,11 @@ flowchart LR
 
 ### Remaining work
 
-- [ ] Fill the remaining nine response DTOs with real test results
+- [ ] Fill the remaining eight response DTOs with real test results
 - [ ] Evaluate authentication responses and expected authorization outcomes
 - [ ] Share browser state through `WebContext` and verify login, session, and logout behavior
 - [ ] Implement Input, SQL Injection URL, and SQL Injection Form checks
-- [ ] Evaluate Load and Rate Limit responses
+- [ ] Evaluate Load responses
 - [ ] Route requests through the local list
 - [ ] Add reusable target configuration, request limits, and timeouts
 - [ ] Compare responses against a baseline

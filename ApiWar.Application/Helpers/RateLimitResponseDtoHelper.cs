@@ -15,8 +15,7 @@ public static class RateLimitResponseDtoHelper
             İstek adresi: {(string.IsNullOrWhiteSpace(dto.Address) ? "Belirtilmedi" : dto.Address)}
             İstemci sayısı: {dto.ClientCount}
             İstekler sınırlandırıldı mı? {dto.IsRateLimited switch { true => "Evet", false => "Hayır", null => "Değerlendirilmedi" }}
-            HTTP durum kodu: {dto.StatusCode?.ToString() ?? "Alınmadı"}
-            Yanıt süresi: {dto.ResponseTimeMs:F2} ms
+            Ortalama yanıt süresi: {dto.AverageResponseTimeMs:F2} ms
             """;
 
         return dtoString;
