@@ -195,7 +195,7 @@ Both test commands reply `/<command> için bir seçenek belirtin.` when the opti
 | `SuccessfulRequests`, `FailedRequests` | Responses with a status inside and outside the 200–299 range | `Başarılı istek sayısı`, `Başarısız istek sayısı` |
 | `SuccessRate` | Successful requests as a percentage of all requests | `Başarı oranı` (two decimals) |
 | `AverageResponseTimeMs`, `MinResponseTimeMs`, `MaxResponseTimeMs` | Average, shortest, and longest response time | `Ortalama yanıt süresi`, `En kısa yanıt süresi`, `En uzun yanıt süresi` (two decimals) |
-| `P50ResponseTimeMs`, `P90ResponseTimeMs` | Response time that 50% and 90% of the requests did not exceed | Not shown in the report yet |
+| `P50ResponseTimeMs`, `P90ResponseTimeMs` | Response time that 50% and 90% of the requests did not exceed | `P50 yanıt süresi`, `P90 yanıt süresi` (two decimals) |
 
 #### Rate Limit response
 
@@ -430,7 +430,6 @@ flowchart LR
 - [ ] Evaluate authentication responses and expected authorization outcomes
 - [ ] Share browser state through `WebContext` and verify login, session, and logout behavior
 - [ ] Implement Input, SQL Injection URL, and SQL Injection Form checks
-- [ ] Show the P50 and P90 response times in the Load report
 - [ ] Route requests through the local list
 - [ ] Add reusable target configuration, request limits, and timeouts
 - [ ] Compare responses against a baseline

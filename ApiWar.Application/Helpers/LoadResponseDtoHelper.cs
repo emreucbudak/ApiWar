@@ -20,6 +20,8 @@ public static class LoadResponseDtoHelper
             Ortalama yanıt süresi: {dto.AverageResponseTimeMs:F2} ms
             En kısa yanıt süresi: {dto.MinResponseTimeMs:F2} ms
             En uzun yanıt süresi: {dto.MaxResponseTimeMs:F2} ms
+            P50 yanıt süresi: {dto.P50ResponseTimeMs:F2} ms
+            P90 yanıt süresi: {dto.P90ResponseTimeMs:F2} ms
             """;
 
         return dtoString;
