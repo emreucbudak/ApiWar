@@ -166,8 +166,8 @@ Both test commands reply `/<command> için bir seçenek belirtin.` when the opti
 
 - `<url>` must be an absolute `http` or `https` URL, such as `http://localhost:5000/health`. Load and Rate Limit accept it but do not use it yet.
 - Every URL is checked before any request is sent. An invalid one, such as `localhost:5000` or `abc`, returns `Bir hatayla karşılaştık. Hata mesajı: Geçersiz URL: '<url>'. Adres http:// veya https:// ile başlayan tam bir adres olmalıdır.`
-- `<method>` is any HTTP method name, such as `GET`, `POST`, or `DELETE`.
-- Each request uses a new `HttpClient` with a 50-second timeout. There is no custom header or proxy.
+- `<method>` is any HTTP method name, such as `GET`, `POST`, or `DELETE`. A malformed one, such as `GE@T`, returns `Geçersiz HTTP metodu: 'GE@T'. Örnek: GET, POST`.
+- Each request uses a new `HttpClient` with a 50-second timeout. If the target does not answer in time, the error is `Site istenen sürede cevap vermedi: <url>`. There is no custom header or proxy.
 - The Endpoint and Authentication methods accept an optional `Dictionary<string, string>` in C# and send it as a JSON body. The console passes none, so console requests have no body.
 
 #### Endpoint response
@@ -388,6 +388,7 @@ flowchart LR
 - [x] Navigate to the supplied address in Login and Input
 - [x] Add a response DTO and a report helper for every test category
 - [x] Validate test URLs with `InvalidUrlException`
+- [x] Report malformed HTTP methods and timeouts with `InvalidHttpMethodException` and `RequestTimeoutException`
 - [x] Set a session report folder with `/dosyayolu` and save each report to a new dated TXT file
 - [x] Define result fields for all response DTOs and format every report with Turkish labels
 - [x] List all test commands in `/nasilkullanilir`

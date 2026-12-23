@@ -65,7 +65,7 @@ public sealed class ApiTestFacade(
             if (authenticationParameters is not null)
                 request.Content = JsonContent.Create(authenticationParameters);
 
-            using var response = await client.SendAsync(request);
+            using var response = await SendAsync(client, request);
 
             var dtoString = AuthenticationAndAuthorizationResponseDtoHelper.PrepareString(
                 new AuthenticationAndAuthorizationResponseDto());
@@ -120,13 +120,13 @@ public sealed class ApiTestFacade(
                 throw new InvalidUrlException(address);
 
             using var client = new HttpClient { Timeout = RequestTimeout };
-            using var request = new HttpRequestMessage(new HttpMethod(method), address);
+            using var request = new HttpRequestMessage(CreateMethod(method), address);
 
             if (bodyParameters is not null)
                 request.Content = JsonContent.Create(bodyParameters);
 
             var start = Stopwatch.GetTimestamp();
-            using var response = await client.SendAsync(request);
+            using var response = await SendAsync(client, request);
             var elapsed = Stopwatch.GetElapsedTime(start);
 
             var body = await response.Content.ReadAsStringAsync();
@@ -146,6 +146,30 @@ public sealed class ApiTestFacade(
         catch (Exception ex)
         {
             return $"Bir hatayla karşılaştık. Hata mesajı: {ex.Message}";
+        }
+    }
+
+    private static HttpMethod CreateMethod(string method)
+    {
+        try
+        {
+            return new HttpMethod(method);
+        }
+        catch (FormatException)
+        {
+            throw new InvalidHttpMethodException(method);
+        }
+    }
+
+    private static async Task<HttpResponseMessage> SendAsync(HttpClient client, HttpRequestMessage request)
+    {
+        try
+        {
+            return await client.SendAsync(request);
+        }
+        catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException)
+        {
+            throw new RequestTimeoutException(request.RequestUri!.OriginalString);
         }
     }
 }
