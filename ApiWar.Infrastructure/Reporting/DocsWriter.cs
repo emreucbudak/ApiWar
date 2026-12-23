@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using ApiWar.Application.Contexts;
 using ApiWar.Application.Reporting;
 
@@ -41,7 +40,6 @@ public sealed class DocsWriter : IDocsWriter
         for (var number = 2; Path.Exists(reportPath); number++)
             reportPath = Path.Combine(directory, $"{name}-{number}{ReportExtension}");
 
-        await using var stream = new FileStream(reportPath, FileMode.CreateNew, FileAccess.Write);
-        await stream.WriteAsync(Encoding.UTF8.GetBytes(text + Environment.NewLine));
+        await File.AppendAllLinesAsync(reportPath, [text]);
     }
 }
