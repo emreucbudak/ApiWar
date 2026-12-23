@@ -56,8 +56,22 @@ public sealed class ConsoleCommandDispatcher : IConsoleCommandDispatcher
             /dosyayolu <dosya yolu>   Raporların ekleneceği TXT dosyasını belirler.
             /proxyyukle <dosya yolu>  Her satırında bir kayıt olan metin dosyasını yükler.
             /proxytemizle             Listeyi bellekten kaldırır. Kaynak dosyayı korur.
-            /api <seçenek>  API testini seçer.
-            /web <seçenek>  Web sitesi testini seçer.
+
+            API testleri
+
+            /api endpoint <url> <metot>            Örnek: /api endpoint https://example.com GET
+            /api authentication <giriş-url> <yetki-url>
+            /api load <url> <istek-sayısı>
+            /api rate limit <url> <istemci-sayısı>
+
+            Web testleri
+
+            /web login <url>
+            /web input <url>
+            /web session
+            /web logout
+            /web sql injection url <url>
+            /web sql injection form <url>
 
             Komut ile seçenek arasına bir boşluk koyun.
             Örneğin, girdi testini çalıştırmak için /web input https://example.com yazın.
