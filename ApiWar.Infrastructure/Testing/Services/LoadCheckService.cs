@@ -4,8 +4,10 @@ namespace ApiWar.Infrastructure.Testing.Services;
 
 public sealed class LoadCheckService : ILoadCheckService
 {
-    public Task CreateControls()
+    public Task[] CreateControls(int count)
     {
-        return Task.CompletedTask;
+        var tasks = new Task[count];
+
+        return tasks;
     }
 }

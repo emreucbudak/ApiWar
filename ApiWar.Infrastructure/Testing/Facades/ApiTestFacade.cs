@@ -84,6 +84,14 @@ public sealed class ApiTestFacade(
             if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
                 throw new InvalidUrlException(address);
 
+            var tasks = loadCheckService.CreateControls(requestCount);
+            using var client = new HttpClient { Timeout = RequestTimeout };
+
+            for (var i = 0; i < tasks.Length; i++)
+                tasks[i] = SendAsync(client, new HttpRequestMessage(HttpMethod.Get, address));
+
+            await Task.WhenAll(tasks);
+
             var dtoString = LoadResponseDtoHelper.PrepareString(new LoadResponseDto());
             return await docsWriter.WriteReport(dtoString);
         }
@@ -99,6 +107,14 @@ public sealed class ApiTestFacade(
         {
             if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
                 throw new InvalidUrlException(address);
+
+            var tasks = loadCheckService.CreateControls(clientCount);
+            using var client = new HttpClient { Timeout = RequestTimeout };
+
+            for (var i = 0; i < tasks.Length; i++)
+                tasks[i] = SendAsync(client, new HttpRequestMessage(HttpMethod.Get, address));
+
+            await Task.WhenAll(tasks);
 
             var dtoString = RateLimitResponseDtoHelper.PrepareString(new RateLimitResponseDto());
             return await docsWriter.WriteReport(dtoString);
