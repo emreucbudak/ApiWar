@@ -67,8 +67,7 @@ public sealed class ApiTestFacade(
 
             var dtoString = AuthenticationAndAuthorizationResponseDtoHelper.PrepareString(
                 new AuthenticationAndAuthorizationResponseDto());
-            await docsWriter.WriteReport(dtoString);
-            return dtoString;
+            return await docsWriter.WriteReport(dtoString);
         }
         catch (Exception ex)
         {
@@ -84,8 +83,7 @@ public sealed class ApiTestFacade(
                 throw new InvalidUrlException(address);
 
             var dtoString = LoadResponseDtoHelper.PrepareString(new LoadResponseDto());
-            await docsWriter.WriteReport(dtoString);
-            return dtoString;
+            return await docsWriter.WriteReport(dtoString);
         }
         catch (Exception ex)
         {
@@ -101,8 +99,7 @@ public sealed class ApiTestFacade(
                 throw new InvalidUrlException(address);
 
             var dtoString = RateLimitResponseDtoHelper.PrepareString(new RateLimitResponseDto());
-            await docsWriter.WriteReport(dtoString);
-            return dtoString;
+            return await docsWriter.WriteReport(dtoString);
         }
         catch (Exception ex)
         {
@@ -142,8 +139,7 @@ public sealed class ApiTestFacade(
                 body);
 
             var dtoString = EndpointResponseDtoHelper.PrepareString(dto);
-            await docsWriter.WriteReport(dtoString);
-            return dtoString;
+            return await docsWriter.WriteReport(dtoString);
         }
         catch (Exception ex)
         {
