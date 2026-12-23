@@ -88,7 +88,7 @@ public sealed class ApiTestFacade(
             using var client = new HttpClient { Timeout = RequestTimeout };
 
             for (var i = 0; i < tasks.Length; i++)
-                tasks[i] = SendAsync(client, new HttpRequestMessage(HttpMethod.Get, address));
+                tasks[i] = SendGetAsync(client, address);
 
             await Task.WhenAll(tasks);
 
@@ -112,11 +112,19 @@ public sealed class ApiTestFacade(
             using var client = new HttpClient { Timeout = RequestTimeout };
 
             for (var i = 0; i < tasks.Length; i++)
-                tasks[i] = SendAsync(client, new HttpRequestMessage(HttpMethod.Get, address));
+                tasks[i] = SendGetAsync(client, address);
 
-            await Task.WhenAll(tasks);
+            var results = await Task.WhenAll(tasks);
 
-            var dtoString = RateLimitResponseDtoHelper.PrepareString(new RateLimitResponseDto());
+            var dto = new RateLimitResponseDto
+            {
+                Address = address,
+                ClientCount = clientCount,
+                IsRateLimited = results.Any(result => result.StatusCode == 429),
+                AverageResponseTimeMs = results.Average(result => result.ResponseTimeMs),
+            };
+
+            var dtoString = RateLimitResponseDtoHelper.PrepareString(dto);
             return await docsWriter.WriteReport(dtoString);
         }
         catch (Exception ex)
@@ -175,6 +183,17 @@ public sealed class ApiTestFacade(
         {
             throw new InvalidHttpMethodException(method);
         }
+    }
+
+    private static async Task<RequestResult> SendGetAsync(HttpClient client, string address)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, address);
+
+        var start = Stopwatch.GetTimestamp();
+        using var response = await SendAsync(client, request);
+        var elapsed = Stopwatch.GetElapsedTime(start);
+
+        return new RequestResult((int)response.StatusCode, elapsed.TotalMilliseconds);
     }
 
     private static async Task<HttpResponseMessage> SendAsync(HttpClient client, HttpRequestMessage request)
