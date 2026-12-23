@@ -31,7 +31,7 @@ ApiWar recognizes **10 test categories**: four API tests and six Web tests.
 | Sends an HTTP POST without evaluating the response | Empty-result report | Authentication and Authorization |
 | Opens headless Chromium and navigates to the supplied address | Empty-result report | Login, Input |
 | Starts and closes headless Chromium without opening a page | Empty-result report | Session, Logout, SQL Injection URL, SQL Injection Form |
-| Sends no requests | Empty-result report | Load, Rate Limit |
+| Sends the given number of GET requests at the same time without evaluating the responses | Empty-result report | Load, Rate Limit |
 
 - **Each test prints its report to the console** and saves the same text to a new TXT file in the [session report folder](#session-report-folder), if one is set.
 - **Errors do not close the application.** If a test fails, ApiWar prints `Bir hatayla karşılaştık. Hata mesajı: <message>` and returns to the prompt.
@@ -155,19 +155,20 @@ Both test commands reply `/<command> için bir seçenek belirtin.` when the opti
 
 ### API testing
 
-[`ApiTestFacade`](ApiWar.Infrastructure/Testing/Facades/ApiTestFacade.cs) handles four categories. **Endpoint and Authentication send real HTTP requests.**
+[`ApiTestFacade`](ApiWar.Infrastructure/Testing/Facades/ApiTestFacade.cs) handles four categories. **All four send real HTTP requests.** Only Endpoint evaluates the response.
 
 | Category | Command | Current behavior |
 |---|---|---|
 | **Endpoint** | `/api endpoint <url> <method>` | **Implemented.** Sends the request, measures the response, and writes a formatted report. |
 | **Authentication and Authorization** | `/api authentication <authentication-url> <authorization-url>` | Requires both URLs. Sends a POST to the first URL only. The response and access permissions are not checked. Writes an empty-result report. |
-| **Load** | `/api load <url> <request-count>` | Requires a URL and a positive integer. Sends no requests yet. Writes an empty-result report. |
-| **Rate Limit** | `/api rate limit <url> <client-count>` | Requires a URL and a positive integer. Creates no clients and sends no requests yet. Writes an empty-result report. |
+| **Load** | `/api load <url> <request-count>` | Requires a URL and a positive integer. Sends that many GET requests at the same time and waits for all of them. The responses are not evaluated yet. Writes an empty-result report. |
+| **Rate Limit** | `/api rate limit <url> <client-count>` | Requires a URL and a positive integer. Sends one GET request per client at the same time and waits for all of them. Throttling is not detected yet. Writes an empty-result report. |
 
-- `<url>` must be an absolute `http` or `https` URL, such as `http://localhost:5000/health`. Load and Rate Limit accept it but do not use it yet.
+- `<url>` must be an absolute `http` or `https` URL, such as `http://localhost:5000/health`.
 - Every URL is checked before any request is sent. An invalid one, such as `localhost:5000` or `abc`, returns `Bir hatayla karşılaştık. Hata mesajı: Geçersiz URL: '<url>'. Adres http:// veya https:// ile başlayan tam bir adres olmalıdır.`
 - `<method>` is any HTTP method name, such as `GET`, `POST`, or `DELETE`. A malformed one, such as `GE@T`, returns `Geçersiz HTTP metodu: 'GE@T'. Örnek: GET, POST`.
-- Each request uses a new `HttpClient` with a 50-second timeout. If the target does not answer in time, the error is `Site istenen sürede cevap vermedi: <url>`. There is no custom header or proxy.
+- Load and Rate Limit have no upper limit on the number of requests. If any request fails, the command returns the error instead of a report.
+- Each command creates one `HttpClient` with a 50-second timeout. Load and Rate Limit share it across all their requests. If the target does not answer in time, the error is `Site istenen sürede cevap vermedi: <url>`. There is no custom header or proxy.
 - The Endpoint and Authentication methods accept an optional `Dictionary<string, string>` in C# and send it as a JSON body. The console passes none, so console requests have no body.
 
 #### Endpoint response
@@ -237,8 +238,8 @@ flowchart TD
     Rotator["ProxyRotatorService"] -->|Reads| ProxyCtx
     Factory -->|Func delegate| Api["ApiTestFacade"]
     Factory -->|Func delegate| Web["WebTestFacade"]
-    Api -->|Endpoint, Authentication| Http["HttpClient"]
-    Api -.->|Injected, unused| Load["LoadCheckService"]
+    Api -->|All four commands| Http["HttpClient"]
+    Api -->|Load, Rate Limit| Load["LoadCheckService"]
     Web -->|All six commands| Chromium["Playwright Chromium"]
     Api -->|DTO| Helpers["ResponseDto helpers"]
     Web -->|DTO| Helpers
@@ -261,7 +262,7 @@ flowchart TD
 
 - `ApiTestFacade` receives [`ILoadCheckService`](ApiWar.Application/Testing/Services/ILoadCheckService.cs) and `IDocsWriter`.
 - `WebTestFacade` receives `IDocsWriter`.
-- `ILoadCheckService` declares `CreateControls`. [`LoadCheckService`](ApiWar.Infrastructure/Testing/Services/LoadCheckService.cs) returns a completed task, and no test calls it yet.
+- `ILoadCheckService` declares `CreateControls(int count)`. [`LoadCheckService`](ApiWar.Infrastructure/Testing/Services/LoadCheckService.cs) returns an empty `Task` array of that length. Load and Rate Limit fill it with requests.
 
 Session state lives in static classes: [`ConsoleContext`](ApiWar.Application/Contexts/ConsoleContext.cs) holds the report path, [`ProxyContext`](ApiWar.Application/Contexts/ProxyContext.cs) holds the read-only local list, and `WebContext` is empty.
 
@@ -310,7 +311,9 @@ ApiWar/
 │   │   ├── SqlInjectionFormResponseDto.cs
 │   │   └── SqlInjectionUrlResponseDto.cs
 │   ├── Exceptions/
-│   │   └── InvalidUrlException.cs
+│   │   ├── InvalidHttpMethodException.cs
+│   │   ├── InvalidUrlException.cs
+│   │   └── RequestTimeoutException.cs
 │   ├── Helpers/
 │   │   └── <Category>ResponseDtoHelper.cs   # One helper per DTO above
 │   ├── Proxy/
@@ -383,7 +386,7 @@ flowchart LR
 - [x] Load, clear, and rotate a local list in memory
 - [x] Send endpoint requests and build `EndpointResponseDto`
 - [x] Send the authentication POST request
-- [x] Register the `ILoadCheckService` and `LoadCheckService` placeholders
+- [x] Send concurrent Load and Rate Limit requests through `LoadCheckService`
 - [x] Add Playwright and start Chromium in all six Web commands
 - [x] Navigate to the supplied address in Login and Input
 - [x] Add a response DTO and a report helper for every test category
@@ -401,7 +404,7 @@ flowchart LR
 - [ ] Evaluate authentication responses and expected authorization outcomes
 - [ ] Share browser state through `WebContext` and verify login, session, and logout behavior
 - [ ] Implement Input, SQL Injection URL, and SQL Injection Form checks
-- [ ] Implement Load and Rate Limit checks through `LoadCheckService`
+- [ ] Evaluate Load and Rate Limit responses
 - [ ] Route requests through the local list
 - [ ] Add reusable target configuration, request limits, and timeouts
 - [ ] Compare responses against a baseline

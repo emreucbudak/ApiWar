@@ -2,5 +2,5 @@ namespace ApiWar.Application.Testing.Services;
 
 public interface ILoadCheckService
 {
-    Task CreateControls();
+    Task[] CreateControls(int count);
 }
