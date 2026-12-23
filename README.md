@@ -28,14 +28,14 @@ ApiWar recognizes **10 test categories**: four API tests and six Web tests.
 | Current behavior | Report content | Categories |
 |---|---|---|
 | Sends an HTTP request and measures the response | Formatted Turkish endpoint report | Endpoint |
-| Sends an HTTP POST without evaluating the response | Placeholder text | Authentication and Authorization |
-| Opens headless Chromium and navigates to the supplied address | Placeholder text | Login, Input |
-| Starts and closes headless Chromium without opening a page | Placeholder text | Session, Logout, SQL Injection URL, SQL Injection Form |
-| Sends no requests | Placeholder text | Load, Rate Limit |
+| Sends an HTTP POST without evaluating the response | Empty-result report | Authentication and Authorization |
+| Opens headless Chromium and navigates to the supplied address | Empty-result report | Login, Input |
+| Starts and closes headless Chromium without opening a page | Empty-result report | Session, Logout, SQL Injection URL, SQL Injection Form |
+| Sends no requests | Empty-result report | Load, Rate Limit |
 
 - **Each test prints its report to the console** and appends the same text to the [session report file](#session-report-file), if one is set.
 - **Errors do not close the application.** If a test fails, ApiWar prints `Bir hatayla karşılaştık. Hata mesajı: <message>` and returns to the prompt.
-- **Placeholder text** is the fixed word `Deneme`. It is written until the test collects data.
+- **An empty-result report** has the test's Turkish title and the line `Henüz sonuç verisi yok.` It is written until the test collects data.
 - **The repository has no automated tests and no CI pipeline yet.**
 
 ## Getting started
@@ -95,7 +95,7 @@ ApiWar shows a banner and the `ApiWar =>` prompt. Press **Ctrl+C** to exit.
 | `/api <option> [arguments]` | Run an [API test](#api-testing). |
 | `/web <option> [arguments]` | Run a [Web test](#web-testing). |
 
-`/yardim`, `/nasilkullanilir`, `/neyapar`, and `/proxytemizle` take no arguments. If you add any, ApiWar returns `Bu komut parametre kabul etmiyor.` or ignores them for `/proxytemizle`. `/yardim` does not list `/api` and `/web`. `/nasilkullanilir` does.
+`/yardim`, `/nasilkullanilir`, `/neyapar`, and `/proxytemizle` take no arguments. If you add any, ApiWar returns `Bu komut parametre kabul etmiyor.` or ignores them for `/proxytemizle`. `/yardim` does not list `/api` and `/web`. `/nasilkullanilir` lists all 10 test commands with their arguments.
 
 ### Session report file
 
@@ -159,9 +159,9 @@ Both test commands reply `/<command> için bir seçenek belirtin.` when the opti
 | Category | Command | Current behavior |
 |---|---|---|
 | **Endpoint** | `/api endpoint <url> <method>` | **Implemented.** Sends the request, measures the response, and writes a formatted report. |
-| **Authentication and Authorization** | `/api authentication <authentication-url> <authorization-url>` | Requires both URLs. Sends a POST to the first URL only. The response and access permissions are not checked. Writes placeholder text. |
-| **Load** | `/api load <url> <request-count>` | Requires a URL and a positive integer. Sends no requests yet. Writes placeholder text. |
-| **Rate Limit** | `/api rate limit <url> <client-count>` | Requires a URL and a positive integer. Creates no clients and sends no requests yet. Writes placeholder text. |
+| **Authentication and Authorization** | `/api authentication <authentication-url> <authorization-url>` | Requires both URLs. Sends a POST to the first URL only. The response and access permissions are not checked. Writes an empty-result report. |
+| **Load** | `/api load <url> <request-count>` | Requires a URL and a positive integer. Sends no requests yet. Writes an empty-result report. |
+| **Rate Limit** | `/api rate limit <url> <client-count>` | Requires a URL and a positive integer. Creates no clients and sends no requests yet. Writes an empty-result report. |
 
 - `<url>` must be an absolute `http` or `https` URL, such as `http://localhost:5000/health`. Load and Rate Limit accept it but do not use it yet.
 - Every URL is checked before any request is sent. An invalid one, such as `localhost:5000` or `abc`, returns `Bir hatayla karşılaştık. Hata mesajı: Geçersiz URL: '<url>'. Adres http:// veya https:// ile başlayan tam bir adres olmalıdır.`
@@ -195,7 +195,7 @@ Both test commands reply `/<command> için bir seçenek belirtin.` when the opti
 | **SQL Injection URL** | `/web sql injection url <url>` | Accepts a URL. Starts and closes Chromium without opening the URL. |
 | **SQL Injection Form** | `/web sql injection form <url>` | Accepts a URL. Starts and closes Chromium without opening the URL. |
 
-All six commands write placeholder text to the report file. Login, Input, and both SQL Injection commands check their URL the same way as the API commands, before Chromium starts.
+All six commands write an empty-result report. Login, Input, and both SQL Injection commands check their URL the same way as the API commands, before Chromium starts.
 
 ## Reporting
 
@@ -208,7 +208,7 @@ Every test follows the same path:
 
 Each test method catches every exception and returns `Bir hatayla karşılaştık. Hata mesajı: <exception message>` instead of the report. By design, failed tests appear only in the console and are not written to the report file.
 
-There is one DTO and one helper for each of the 10 categories. Only `EndpointResponseDto` has fields. The other nine records are empty and their helpers return `Deneme`.
+There is one DTO and one helper for each of the 10 categories. All 10 DTOs define their result fields, and every helper formats them with Turkish labels. Only the Endpoint test fills its DTO. The other nine tests pass an empty DTO, so their helpers return the title and `Henüz sonuç verisi yok.`
 
 Reports are plain text. **Response bodies are written unmasked.** Treat report files as sensitive if the target returns tokens or personal data.
 
@@ -388,13 +388,14 @@ flowchart LR
 - [x] Add a response DTO and a report helper for every test category
 - [x] Validate test URLs with `InvalidUrlException`
 - [x] Set a session report path with `/dosyayolu` and append reports to a TXT file
-- [x] Format the endpoint report with Turkish labels
+- [x] Define result fields for all response DTOs and format every report with Turkish labels
+- [x] List all test commands in `/nasilkullanilir`
 - [x] Catch test errors and show them without closing the application
 - [x] Print test reports in the console
 
 ### Remaining work
 
-- [ ] Fill the remaining response DTOs and replace the placeholder helper text
+- [ ] Fill the remaining nine response DTOs with real test results
 - [ ] Evaluate authentication responses and expected authorization outcomes
 - [ ] Share browser state through `WebContext` and verify login, session, and logout behavior
 - [ ] Implement Input, SQL Injection URL, and SQL Injection Form checks
