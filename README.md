@@ -125,7 +125,9 @@ ApiWar replies `Dosya yolu ayarlandı: raporlar`.
 - If a list is already loaded, run `/proxytemizle` before you load another one.
 - On success, ApiWar reports how many entries it loaded.
 
-[`ProxyRotatorService`](ApiWar.Infrastructure/Proxy/ProxyRotatorService.cs) can return the entries in round-robin order. **No test uses the list yet.** HTTP and browser requests go out directly.
+[`ProxyRotatorService`](ApiWar.Infrastructure/Proxy/ProxyRotatorService.cs) returns the entries in round-robin order. **Only the Load test uses the list.** Each Load request goes through the next proxy. Without a list, Load requests go out directly, as do all other HTTP and browser requests.
+
+A proxy entry is an address such as `http://127.0.0.1:8080` or `127.0.0.1:8080`. Proxies that require a user name and password are not supported yet.
 
 ### Quick example
 
@@ -162,14 +164,14 @@ Both test commands reply `/<command> için bir seçenek belirtin.` when the opti
 |---|---|---|
 | **Endpoint** | `/api endpoint <url> <method>` | **Implemented.** Sends the request, measures the response, and writes a formatted report. |
 | **Authentication and Authorization** | `/api authentication <authentication-url> <authorization-url>` | Requires both URLs. Sends a POST to the first URL only. The response and access permissions are not checked. Writes an empty-result report. |
-| **Load** | `/api load <url> <request-count>` | Requires a URL and a positive integer. **Implemented.** Sends that many GET requests at the same time and waits for all of them. Writes a formatted report. |
+| **Load** | `/api load <url> <request-count>` | Requires a URL and a positive integer. **Implemented.** Sends that many GET requests at the same time, through the [local list](#local-list) if one is loaded, and waits for all of them. Writes a formatted report. |
 | **Rate Limit** | `/api rate limit <url> <client-count>` | Requires a URL and a positive integer. **Implemented.** Sends one GET request per client at the same time and waits for all of them. Writes a formatted report. |
 
 - `<url>` must be an absolute `http` or `https` URL, such as `http://localhost:5000/health`.
 - Every URL is checked before any request is sent. An invalid one, such as `localhost:5000` or `abc`, returns `Bir hatayla karşılaştık. Hata mesajı: Geçersiz URL: '<url>'. Adres http:// veya https:// ile başlayan tam bir adres olmalıdır.`
 - `<method>` is any HTTP method name, such as `GET`, `POST`, or `DELETE`. A malformed one, such as `GE@T`, returns `Geçersiz HTTP metodu: 'GE@T'. Örnek: GET, POST`.
-- Load and Rate Limit have no upper limit on the number of requests. If any request gets no response, for example because of a connection error or a timeout, the command returns the error instead of a report.
-- Each command creates one `HttpClient` with a 50-second timeout. Load and Rate Limit share it across all their requests. If the target does not answer in time, the error is `Site istenen sürede cevap vermedi: <url>`. There is no custom header or proxy.
+- Load and Rate Limit have no upper limit on the number of requests. A request that gets no response, for example because of a connection error, a timeout, or a broken proxy, does not stop the test. Load counts it as failed, and both tests leave it out of the response times. The report does not show the reason.
+- Each command creates one `HttpClient` with a 50-second timeout. Load and Rate Limit share it across all their requests, but each Load request that goes through a proxy gets its own `HttpClient` with the same timeout. If the target does not answer in time, Endpoint and Authentication return `Site istenen sürede cevap vermedi: <url>`. There is no custom header.
 - The Endpoint and Authentication methods accept an optional `Dictionary<string, string>` in C# and send it as a JSON body. The console passes none, so console requests have no body.
 
 #### Endpoint response
@@ -192,10 +194,10 @@ Both test commands reply `/<command> için bir seçenek belirtin.` when the opti
 | Fields | Meaning | Report label |
 |---|---|---|
 | `Address`, `TotalRequests` | URL and request count from the command | `İstek adresi`, `Toplam istek sayısı` |
-| `SuccessfulRequests`, `FailedRequests` | Responses with a status inside and outside the 200–299 range | `Başarılı istek sayısı`, `Başarısız istek sayısı` |
+| `SuccessfulRequests`, `FailedRequests` | Requests with a status in the 200–299 range, and all other requests, including those without a response | `Başarılı istek sayısı`, `Başarısız istek sayısı` |
 | `SuccessRate` | Successful requests as a percentage of all requests | `Başarı oranı` (two decimals) |
-| `AverageResponseTimeMs`, `MinResponseTimeMs`, `MaxResponseTimeMs` | Average, shortest, and longest response time | `Ortalama yanıt süresi`, `En kısa yanıt süresi`, `En uzun yanıt süresi` (two decimals) |
-| `P50ResponseTimeMs`, `P90ResponseTimeMs` | Response time that 50% and 90% of the requests did not exceed | `P50 yanıt süresi`, `P90 yanıt süresi` (two decimals) |
+| `AverageResponseTimeMs`, `MinResponseTimeMs`, `MaxResponseTimeMs` | Average, shortest, and longest response time of the answered requests, or 0 if there are none | `Ortalama yanıt süresi`, `En kısa yanıt süresi`, `En uzun yanıt süresi` (two decimals) |
+| `P50ResponseTimeMs`, `P90ResponseTimeMs` | Response time that 50% and 90% of the answered requests did not exceed | `P50 yanıt süresi`, `P90 yanıt süresi` (two decimals) |
 
 #### Rate Limit response
 
@@ -204,8 +206,8 @@ Both test commands reply `/<command> için bir seçenek belirtin.` when the opti
 | Fields | Meaning | Report label |
 |---|---|---|
 | `Address`, `ClientCount` | URL and client count from the command | `İstek adresi`, `İstemci sayısı` |
-| `IsRateLimited` | Whether at least one response has status 429 | `İstekler sınırlandırıldı mı?` (`Evet` or `Hayır`) |
-| `AverageResponseTimeMs` | Average response time of all requests | `Ortalama yanıt süresi` (two decimals) |
+| `IsRateLimited` | Whether at least one response has status 429 | `İstekler sınırlandırıldı mı?` (`Evet` or `Hayır`, `Değerlendirilmedi` if no request was answered) |
+| `AverageResponseTimeMs` | Average response time of the answered requests | `Ortalama yanıt süresi` (two decimals) |
 
 ### Web testing
 
@@ -241,9 +243,9 @@ Planned formats include console output, JSON, Markdown, HTML, and SARIF. Each fi
 
 ## Known limitations
 
-- Errors are shown only as the exception message. An unreachable host, a DNS failure, or a missing Chromium installation produces an error line with no further detail.
+- Errors are shown only as the exception message. An unreachable host, a DNS failure, or a missing Chromium installation produces an error line with no further detail. Load and Rate Limit write a report instead, without the reason for each unanswered request.
 - The console prints only text. There is no colored or tabular result view yet.
-- HTTP requests time out after 50 seconds. Browser pages use default Playwright settings. Timeouts, headers, credentials, and proxies cannot be configured from the console.
+- HTTP requests time out after 50 seconds. Browser pages use default Playwright settings. Timeouts, headers, and credentials cannot be configured from the console. Only Load can use proxies.
 - The report path and the local list are not persisted between runs.
 
 ## Architecture
@@ -263,6 +265,7 @@ flowchart TD
     Factory -->|Func delegate| Web["WebTestFacade"]
     Api -->|All four commands| Http["HttpClient"]
     Api -->|Load, Rate Limit| Load["LoadCheckService"]
+    Api -->|Load| Rotator
     Web -->|All six commands| Chromium["Playwright Chromium"]
     Api -->|DTO| Helpers["ResponseDto helpers"]
     Web -->|DTO| Helpers
@@ -283,7 +286,7 @@ flowchart TD
 
 [`TestFacadeFactory`](ApiWar.Infrastructure/Testing/Factories/TestFacadeFactory.cs) calls the matching delegate for each `/api` or `/web` command, so every test command gets a fresh facade from the container.
 
-- `ApiTestFacade` receives [`ILoadCheckService`](ApiWar.Application/Testing/Services/ILoadCheckService.cs) and `IDocsWriter`.
+- `ApiTestFacade` receives [`ILoadCheckService`](ApiWar.Application/Testing/Services/ILoadCheckService.cs), [`IProxyRotatorService`](ApiWar.Application/Proxy/IProxyRotatorService.cs), and `IDocsWriter`.
 - `WebTestFacade` receives `IDocsWriter`.
 - `ILoadCheckService` declares `CreateControls(int count)`. [`LoadCheckService`](ApiWar.Infrastructure/Testing/Services/LoadCheckService.cs) returns an empty `Task<RequestResult>` array of that length. Load and Rate Limit fill it with requests.
 
@@ -412,6 +415,8 @@ flowchart LR
 - [x] Send the authentication POST request
 - [x] Send concurrent Load and Rate Limit requests through `LoadCheckService`
 - [x] Measure the success rate and response times in Load
+- [x] Route Load requests through the local list
+- [x] Keep Load and Rate Limit running when a request gets no response
 - [x] Detect throttling and measure the average response time in Rate Limit
 - [x] Add Playwright and start Chromium in all six Web commands
 - [x] Navigate to the supplied address in Login and Input
@@ -430,7 +435,7 @@ flowchart LR
 - [ ] Evaluate authentication responses and expected authorization outcomes
 - [ ] Share browser state through `WebContext` and verify login, session, and logout behavior
 - [ ] Implement Input, SQL Injection URL, and SQL Injection Form checks
-- [ ] Route requests through the local list
+- [ ] Route the other tests through the local list and support proxy credentials
 - [ ] Add reusable target configuration, request limits, and timeouts
 - [ ] Compare responses against a baseline
 - [ ] Add structured report formats and mask sensitive values

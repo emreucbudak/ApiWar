@@ -1,8 +1,10 @@
 using System.Diagnostics;
+using System.Net;
 using System.Net.Http.Json;
 using ApiWar.Application.Dtos;
 using ApiWar.Application.Exceptions;
 using ApiWar.Application.Helpers;
+using ApiWar.Application.Proxy;
 using ApiWar.Application.Reporting;
 using ApiWar.Application.Testing.Facades;
 using ApiWar.Application.Testing.Services;
@@ -11,6 +13,7 @@ namespace ApiWar.Infrastructure.Testing.Facades;
 
 public sealed class ApiTestFacade(
     ILoadCheckService loadCheckService,
+    IProxyRotatorService proxyRotatorService,
     IDocsWriter docsWriter) : ITestFacade
 {
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(50);
@@ -88,10 +91,15 @@ public sealed class ApiTestFacade(
             using var client = new HttpClient { Timeout = RequestTimeout };
 
             for (var i = 0; i < tasks.Length; i++)
-                tasks[i] = SendGetAsync(client, address);
+                tasks[i] = SendGetAsync(client, address, proxyRotatorService.GetNextProxy()?.Address);
 
             var results = await Task.WhenAll(tasks);
-            var responseTimes = results.Select(result => result.ResponseTimeMs).Order().ToArray();
+            var responseTimes = results
+                .Where(result => result.StatusCode != 0)
+                .Select(result => result.ResponseTimeMs)
+                .Order()
+                .DefaultIfEmpty()
+                .ToArray();
             var successfulRequests = results.Count(result => result.StatusCode is >= 200 and <= 299);
 
             var dto = new LoadResponseDto
@@ -104,8 +112,8 @@ public sealed class ApiTestFacade(
                 AverageResponseTimeMs = responseTimes.Average(),
                 MinResponseTimeMs = responseTimes[0],
                 MaxResponseTimeMs = responseTimes[^1],
-                P50ResponseTimeMs = responseTimes[(int)Math.Ceiling(requestCount * 0.5m) - 1],
-                P90ResponseTimeMs = responseTimes[(int)Math.Ceiling(requestCount * 0.9m) - 1],
+                P50ResponseTimeMs = responseTimes[(int)Math.Ceiling(responseTimes.Length * 0.5m) - 1],
+                P90ResponseTimeMs = responseTimes[(int)Math.Ceiling(responseTimes.Length * 0.9m) - 1],
             };
 
             var dtoString = LoadResponseDtoHelper.PrepareString(dto);
@@ -131,13 +139,14 @@ public sealed class ApiTestFacade(
                 tasks[i] = SendGetAsync(client, address);
 
             var results = await Task.WhenAll(tasks);
+            var answered = results.Where(result => result.StatusCode != 0).ToArray();
 
             var dto = new RateLimitResponseDto
             {
                 Address = address,
                 ClientCount = clientCount,
-                IsRateLimited = results.Any(result => result.StatusCode == 429),
-                AverageResponseTimeMs = results.Average(result => result.ResponseTimeMs),
+                IsRateLimited = answered.Length == 0 ? null : answered.Any(result => result.StatusCode == 429),
+                AverageResponseTimeMs = answered.Select(result => result.ResponseTimeMs).DefaultIfEmpty().Average(),
             };
 
             var dtoString = RateLimitResponseDtoHelper.PrepareString(dto);
@@ -201,15 +210,25 @@ public sealed class ApiTestFacade(
         }
     }
 
-    private static async Task<RequestResult> SendGetAsync(HttpClient client, string address)
+    private static async Task<RequestResult> SendGetAsync(HttpClient client, string address, string? proxy = null)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, address);
+        try
+        {
+            using var proxyClient = proxy is null
+                ? null
+                : new HttpClient(new HttpClientHandler { Proxy = new WebProxy(proxy) }) { Timeout = RequestTimeout };
+            using var request = new HttpRequestMessage(HttpMethod.Get, address);
 
-        var start = Stopwatch.GetTimestamp();
-        using var response = await SendAsync(client, request);
-        var elapsed = Stopwatch.GetElapsedTime(start);
+            var start = Stopwatch.GetTimestamp();
+            using var response = await SendAsync(proxyClient ?? client, request);
+            var elapsed = Stopwatch.GetElapsedTime(start);
 
-        return new RequestResult((int)response.StatusCode, elapsed.TotalMilliseconds);
+            return new RequestResult((int)response.StatusCode, elapsed.TotalMilliseconds);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or RequestTimeoutException or UriFormatException or NotSupportedException)
+        {
+            return new RequestResult(0, 0);
+        }
     }
 
     private static async Task<HttpResponseMessage> SendAsync(HttpClient client, HttpRequestMessage request)
