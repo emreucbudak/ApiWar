@@ -17,9 +17,9 @@
 
 ## Overview
 
-ApiWar is a .NET 10 console application for testing APIs and web applications that you own or are allowed to test. You type slash commands at an interactive prompt. Help texts and messages are in Turkish. Test results are written as plain text to a report file that you choose for the session.
+ApiWar is a .NET 10 console application for testing APIs and web applications that you own or are allowed to test. You type slash commands at an interactive prompt. Help texts and messages are in Turkish. Test results are written as plain text files to a report folder that you choose for the session.
 
-The project is in early development. The command surface and the reporting pipeline are in place. Each test prints its report to the console and appends it to the report file. Only the Endpoint test collects real result data today.
+The project is in early development. The command surface and the reporting pipeline are in place. Each test prints its report to the console and saves it to a new TXT file in the report folder. Only the Endpoint test collects real result data today.
 
 ## Project status
 
@@ -33,7 +33,7 @@ ApiWar recognizes **10 test categories**: four API tests and six Web tests.
 | Starts and closes headless Chromium without opening a page | Empty-result report | Session, Logout, SQL Injection URL, SQL Injection Form |
 | Sends no requests | Empty-result report | Load, Rate Limit |
 
-- **Each test prints its report to the console** and appends the same text to the [session report file](#session-report-file), if one is set.
+- **Each test prints its report to the console** and saves the same text to a new TXT file in the [session report folder](#session-report-folder), if one is set.
 - **Errors do not close the application.** If a test fails, ApiWar prints `Bir hatayla karşılaştık. Hata mesajı: <message>` and returns to the prompt.
 - **An empty-result report** has the test's Turkish title and the line `Henüz sonuç verisi yok.` It is written until the test collects data.
 - **The repository has no automated tests and no CI pipeline yet.**
@@ -56,7 +56,7 @@ dotnet build ApiWar.slnx --no-restore
 
 ### Install Chromium for Web tests
 
-All six Web commands launch Chromium. API commands, help, and the report file do not need it. The build places a Playwright script in the console output directory. From the repository root, run it to install the Chromium version that matches the Playwright package.
+All six Web commands launch Chromium. API commands, help, and the report files do not need it. The build places a Playwright script in the console output directory. From the repository root, run it to install the Chromium version that matches the Playwright package.
 
 ```powershell
 pwsh ./ApiWar.Console/bin/Debug/net10.0/playwright.ps1 install chromium
@@ -89,7 +89,7 @@ ApiWar shows a banner and the `ApiWar =>` prompt. Press **Ctrl+C** to exit.
 | `/yardim` | Show the help menu. |
 | `/nasilkullanilir` | Show the commands with usage examples. |
 | `/neyapar` | Describe the purpose of ApiWar. |
-| `/dosyayolu <file-path>` | Set the TXT file that receives test reports for this session. |
+| `/dosyayolu <folder-path>` | Set the folder where each test opens a new TXT report for this session. |
 | `/proxyyukle <file-path>` | Load a local list into memory. |
 | `/proxytemizle` | Clear the in-memory list. The source file is not changed. |
 | `/api <option> [arguments]` | Run an [API test](#api-testing). |
@@ -97,22 +97,23 @@ ApiWar shows a banner and the `ApiWar =>` prompt. Press **Ctrl+C** to exit.
 
 `/yardim`, `/nasilkullanilir`, `/neyapar`, and `/proxytemizle` take no arguments. If you add any, ApiWar returns `Bu komut parametre kabul etmiyor.` or ignores them for `/proxytemizle`. `/yardim` does not list `/api` and `/web`. `/nasilkullanilir` lists all 10 test commands with their arguments.
 
-### Session report file
+### Session report folder
 
-Set the report file before you run tests if you want to keep the results. Without it, reports appear only in the console.
+Set the report folder before you run tests if you want to keep the results. Without it, reports appear only in the console.
 
 ```text
-/dosyayolu raporlar/oturum
+/dosyayolu raporlar
 ```
 
-ApiWar replies `Dosya yolu ayarlandı: raporlar/oturum.txt`.
+ApiWar replies `Dosya yolu ayarlandı: raporlar`.
 
 - The path can be relative to the working directory or absolute. Surrounding quotes are removed.
-- If the path does not end in `.txt`, ApiWar adds the extension.
-- An existing directory, a path ending in a separator, or an empty value returns a usage message.
-- Missing directories are created when the first report is written.
-- Each report is appended, followed by a newline. Existing content is kept.
-- The path is kept in memory only. Set it again each time you start ApiWar. You can run `/dosyayolu` again at any time to switch files.
+- Each test opens a new file named `yyyy-MM-dd-taramasonucu.txt`. Later tests on the same day get `-2`, `-3`, and so on. Existing files are never changed.
+- If the path ends in `.txt` and is not a directory, that name is used instead of the date. If the file already exists, a number is added, as in `oturum-2.txt`.
+- An empty value returns a usage message.
+- Missing directories are created when a report is written.
+- If the file cannot be written, the report still appears in the console, followed by `Uyarı: Rapor dosyaya yazılamadı.` and the reason.
+- The path is kept in memory only. Set it again each time you start ApiWar. You can run `/dosyayolu` again at any time to switch folders.
 
 ### Local list
 
@@ -130,11 +131,11 @@ ApiWar replies `Dosya yolu ayarlandı: raporlar/oturum.txt`.
 Use a local development API that you control. If its health endpoint listens at `http://localhost:5000/health`, enter these commands.
 
 ```text
-/dosyayolu raporlar/oturum
+/dosyayolu raporlar
 /api endpoint http://localhost:5000/health GET
 ```
 
-The second command sends a real request, prints a report like the one below, and appends the same text to `raporlar/oturum.txt`. Values depend on your server.
+The second command sends a real request, prints a report like the one below, and saves the same text to a new dated file in `raporlar`. Values depend on your server.
 
 ```text
 === ApiWar Endpoint Testi ===
@@ -203,10 +204,10 @@ Every test follows the same path:
 
 1. The facade fills the test's response DTO from [`ApiWar.Application/Dtos`](ApiWar.Application/Dtos).
 2. The matching static helper in [`ApiWar.Application/Helpers`](ApiWar.Application/Helpers), such as [`EndpointResponseDtoHelper`](ApiWar.Application/Helpers/EndpointResponseDtoHelper.cs), turns the DTO into text with `PrepareString`.
-3. [`DocsWriter`](ApiWar.Infrastructure/Reporting/DocsWriter.cs), the implementation of [`IDocsWriter`](ApiWar.Application/Reporting/IDocsWriter.cs), appends the text to the file stored in [`ConsoleContext.FilePath`](ApiWar.Application/Contexts/ConsoleContext.cs).
-4. The test method returns the same text. `ExecuteAsync` passes it to `CommandRouter`, and the prompt loop prints it.
+3. [`DocsWriter`](ApiWar.Infrastructure/Reporting/DocsWriter.cs), the implementation of [`IDocsWriter`](ApiWar.Application/Reporting/IDocsWriter.cs), writes the text to a new TXT file under the path stored in [`ConsoleContext.FilePath`](ApiWar.Application/Contexts/ConsoleContext.cs). If writing fails, it adds a warning to the text.
+4. The test method returns the text from `DocsWriter`. `ExecuteAsync` passes it to `CommandRouter`, and the prompt loop prints it.
 
-Each test method catches every exception and returns `Bir hatayla karşılaştık. Hata mesajı: <exception message>` instead of the report. By design, failed tests appear only in the console and are not written to the report file.
+Each test method catches every exception and returns `Bir hatayla karşılaştık. Hata mesajı: <exception message>` instead of the report. By design, failed tests appear only in the console and are not written to a report file.
 
 There is one DTO and one helper for each of the 10 categories. All 10 DTOs define their result fields, and every helper formats them with Turkish labels. Only the Endpoint test fills its DTO. The other nine tests pass an empty DTO, so their helpers return the title and `Henüz sonuç verisi yok.`
 
@@ -243,7 +244,7 @@ flowchart TD
     Web -->|DTO| Helpers
     Helpers -->|Report text| Writer["DocsWriter"]
     Writer -->|Reads path| ConsoleCtx
-    Writer -->|Appends| File["Session TXT file"]
+    Writer -->|Creates| File["New TXT file per test"]
     Api -.->|Report or error text| Router
     Web -.->|Report or error text| Router
 ```
@@ -387,7 +388,7 @@ flowchart LR
 - [x] Navigate to the supplied address in Login and Input
 - [x] Add a response DTO and a report helper for every test category
 - [x] Validate test URLs with `InvalidUrlException`
-- [x] Set a session report path with `/dosyayolu` and append reports to a TXT file
+- [x] Set a session report folder with `/dosyayolu` and save each report to a new dated TXT file
 - [x] Define result fields for all response DTOs and format every report with Turkish labels
 - [x] List all test commands in `/nasilkullanilir`
 - [x] Catch test errors and show them without closing the application

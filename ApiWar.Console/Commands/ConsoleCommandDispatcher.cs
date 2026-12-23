@@ -21,11 +21,8 @@ public sealed class ConsoleCommandDispatcher : IConsoleCommandDispatcher
     private static string SetFilePath(string parameter)
     {
         var filePath = parameter.Trim().Trim('"');
-        if (string.IsNullOrWhiteSpace(filePath) || Path.EndsInDirectorySeparator(filePath) || Directory.Exists(filePath))
-            return "Kullanım: /dosyayolu <dosya yolu>  Örnek: /dosyayolu rapor.txt";
-
-        if (!filePath.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
-            filePath += ".txt";
+        if (string.IsNullOrWhiteSpace(filePath))
+            return @"Kullanım: /dosyayolu <klasör yolu>  Örnek: /dosyayolu C:\raporlar";
 
         ConsoleContext.FilePath = filePath;
         return $"Dosya yolu ayarlandı: {filePath}";
@@ -53,7 +50,7 @@ public sealed class ConsoleCommandDispatcher : IConsoleCommandDispatcher
             Komutlar
 
             /yardim         Yardım menüsünü görüntüler.
-            /dosyayolu <dosya yolu>   Raporların ekleneceği TXT dosyasını belirler.
+            /dosyayolu <klasör yolu>  Her test için yeni TXT raporu açılacak klasörü belirler.
             /proxyyukle <dosya yolu>  Her satırında bir kayıt olan metin dosyasını yükler.
             /proxytemizle             Listeyi bellekten kaldırır. Kaynak dosyayı korur.
 
