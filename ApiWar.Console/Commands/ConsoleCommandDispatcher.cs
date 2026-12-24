@@ -64,14 +64,14 @@ public sealed class ConsoleCommandDispatcher : IConsoleCommandDispatcher
             Web testleri
 
             /login <url>
-            /input <url>
+            /input <url> <belirteç> <değer> [--button <buton belirteci>]  Birden fazla belirteç ve değer yazılabilir.
             /session
             /logout
             /sqlurl <url>
             /sqlform <url>
 
             Komut ile parametreler arasına bir boşluk koyun.
-            Örneğin, girdi testini çalıştırmak için /input https://example.com yazın.
+            Örneğin, girdi testini çalıştırmak için /input https://example.com #email ali@example.com yazın.
             """;
     }
 

@@ -19,7 +19,7 @@
 
 ApiWar is a .NET 10 console application for testing APIs and web applications that you own or are allowed to test. You type slash commands at an interactive prompt. Help texts and messages are in Turkish. Test results are written as plain text files to a report folder that you choose for the session.
 
-The project is in early development. The command surface and the reporting pipeline are in place. Each test prints its report to the console and saves it to a new TXT file in the report folder. Only the Endpoint, Load, and Rate Limit tests collect real result data today.
+The project is in early development. The command surface and the reporting pipeline are in place. Each test prints its report to the console and saves it to a new TXT file in the report folder. Only the Endpoint, Load, Rate Limit, and Input tests collect real result data today.
 
 ## Project status
 
@@ -30,8 +30,9 @@ ApiWar recognizes **10 test categories**: four API tests and six Web tests.
 | Sends an HTTP request and measures the response | Formatted Turkish endpoint report | Endpoint |
 | Sends the given number of GET requests at the same time and measures success and response times | Formatted Turkish load report | Load |
 | Sends the given number of GET requests at the same time and checks for throttling | Formatted Turkish rate limit report | Rate Limit |
+| Fills form fields in headless Chromium, submits the form, and checks the page | Formatted Turkish input report | Input |
 | Sends an HTTP POST without evaluating the response | Empty-result report | Authentication and Authorization |
-| Opens headless Chromium and navigates to the supplied address | Empty-result report | Login, Input |
+| Opens headless Chromium and navigates to the supplied address | Empty-result report | Login |
 | Starts and closes headless Chromium without opening a page | Empty-result report | Session, Logout, SQL Injection URL, SQL Injection Form |
 
 - **Each test prints its report to the console** and saves the same text to a new TXT file in the [session report folder](#session-report-folder), if one is set.
@@ -216,13 +217,40 @@ Each test has its own command. If the arguments are missing or do not match the 
 | Category | Command | Current behavior |
 |---|---|---|
 | **Login** | `/login <url>` | Opens the address in a new page. No sign-in occurs. |
-| **Input** | `/input <url> [<selector> <value> ...] [--button <selector>]` | Opens the address in a new page. Reads the selector and value pairs and the button selector, but does not fill the fields or click the button yet. `--button` must come last. |
+| **Input** | `/input <url> <selector> <value> [--button <selector>]` | **Implemented.** Fills one or more fields, submits the form once, and checks the resulting page. Writes a formatted report. |
 | **Session** | `/session` | Starts and closes Chromium. No session checks run. |
 | **Logout** | `/logout` | Starts and closes Chromium. No sign-out occurs. |
 | **SQL Injection URL** | `/sqlurl <url>` | Accepts a URL. Starts and closes Chromium without opening the URL. |
 | **SQL Injection Form** | `/sqlform <url>` | Accepts a URL. Starts and closes Chromium without opening the URL. |
 
-All six commands write an empty-result report. Login, Input, and both SQL Injection commands check their URL the same way as the API commands, before Chromium starts.
+Only Input fills its report. The other five commands write an empty-result report. Login, Input, and both SQL Injection commands check their URL the same way as the API commands, before Chromium starts.
+
+#### Input response
+
+For example, this command fills two fields and clicks a button:
+
+```text
+/input http://localhost:5000/login #email ali@example.com #password 1234 --button #submit
+```
+
+- A selector is a CSS selector, such as `#email` for an ID or `.email` for a class. If it matches several elements, the first one is used.
+- Repeat the selector and value pair for each field. At least one pair is required.
+- `--button` must come last. Without it, ApiWar presses Enter in the last field.
+- ApiWar waits up to 5 seconds for each field. If any field is missing or cannot be filled, for example because it is disabled, it is reported as not found and the form is not submitted.
+- After submitting, ApiWar waits 2 seconds and for the page to load, then reads the address and the first visible error text. An error that appears later can be missed.
+- If the button cannot be clicked within 30 seconds, the command returns the Playwright error message instead of a report.
+
+[`InputAsync`](ApiWar.Infrastructure/Testing/Facades/WebTestFacade.cs) builds an [`InputResponseDto`](ApiWar.Application/Dtos/InputResponseDto.cs) with one [`InputFieldResultDto`](ApiWar.Application/Dtos/InputFieldResultDto.cs) for each field.
+
+| Fields | Meaning | Report label |
+|---|---|---|
+| `Address` | URL from the command | `Sayfa adresi` |
+| `Selector`, `Value` | Selector and value from the command | Shown as `<selector>: <value>` |
+| `IsFound` | Whether the field was found and filled | `Bulundu` (`Evet` or `Hayır`) |
+| `IsValid` | Whether the browser accepts the value under the field's own rules, such as an email format | `Geçerli` (`Evet` or `Hayır`, `Değerlendirilmedi` if the field was not filled) |
+| `ValidationMessage` | Browser message for an invalid value | `Mesaj` (omitted if empty) |
+| `FinalUrl` | Page address after submitting | `Gönderdikten sonraki adres` (`Belirtilmedi` if the form was not submitted) |
+| `ErrorMessage` | First visible text in an element with `role="alert"`, a class name containing `error`, or the class `text-danger` | `Hata mesajı` (`Yok` if none) |
 
 ## Reporting
 
@@ -235,9 +263,9 @@ Every test follows the same path:
 
 Each test method catches every exception and returns `Bir hatayla karşılaştık. Hata mesajı: <exception message>` instead of the report. By design, failed tests appear only in the console and are not written to a report file.
 
-There is one response DTO and one helper for each of the 10 categories. All 10 DTOs define their result fields, and every helper formats them with Turkish labels. `InputResponseDto` holds one `InputFieldResultDto` for each field. Only the Endpoint, Load, and Rate Limit tests fill their DTOs. The other seven tests pass an empty DTO, so their helpers return the title and `Henüz sonuç verisi yok.`
+There is one response DTO and one helper for each of the 10 categories. All 10 DTOs define their result fields, and every helper formats them with Turkish labels. `InputResponseDto` holds one `InputFieldResultDto` for each field. Only the Endpoint, Load, Rate Limit, and Input tests fill their DTOs. The other six tests pass an empty DTO, so their helpers return the title and `Henüz sonuç verisi yok.`
 
-Reports are plain text. **Response bodies are written unmasked.** Treat report files as sensitive if the target returns tokens or personal data.
+Reports are plain text. **Response bodies and the values typed into form fields are written unmasked.** Treat report files as sensitive if they contain passwords, tokens, or personal data.
 
 Planned formats include console output, JSON, Markdown, HTML, and SARIF. Each finding should identify the test category, endpoint, HTTP method, expected and observed behavior, response status, and timing. Reports should include masked evidence, risk and confidence levels, reproduction steps, and suggested remediation.
 
@@ -421,6 +449,7 @@ flowchart LR
 - [x] Detect throttling and measure the average response time in Rate Limit
 - [x] Add Playwright and start Chromium in all six Web commands
 - [x] Navigate to the supplied address in Login and Input
+- [x] Fill and submit forms in Input, and report field validity, the final address, and the page error
 - [x] Add a response DTO and a report helper for every test category
 - [x] Validate test URLs with `InvalidUrlException`
 - [x] Report malformed HTTP methods and timeouts with `InvalidHttpMethodException` and `RequestTimeoutException`
@@ -432,10 +461,10 @@ flowchart LR
 
 ### Remaining work
 
-- [ ] Fill the remaining seven response DTOs with real test results
+- [ ] Fill the remaining six response DTOs with real test results
 - [ ] Evaluate authentication responses and expected authorization outcomes
 - [ ] Share browser state through `WebContext` and verify login, session, and logout behavior
-- [ ] Implement Input, SQL Injection URL, and SQL Injection Form checks
+- [ ] Implement SQL Injection URL and SQL Injection Form checks
 - [ ] Route the other tests through the proxy list and support proxy credentials
 - [ ] Add reusable target configuration, request limits, and timeouts
 - [ ] Compare responses against a baseline

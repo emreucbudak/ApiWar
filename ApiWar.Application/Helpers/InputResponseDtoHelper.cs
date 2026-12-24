@@ -20,7 +20,7 @@ public static class InputResponseDtoHelper
             Sayfa adresi: {(string.IsNullOrWhiteSpace(dto.Address) ? "Belirtilmedi" : dto.Address)}
             {fields}
             Gönderdikten sonraki adres: {(string.IsNullOrWhiteSpace(dto.FinalUrl) ? "Belirtilmedi" : dto.FinalUrl)}
-            Sayfadaki hata: {(string.IsNullOrWhiteSpace(dto.ErrorMessage) ? "Yok" : dto.ErrorMessage)}
+            Hata mesajı: {(string.IsNullOrWhiteSpace(dto.ErrorMessage) ? "Yok" : dto.ErrorMessage)}
             """;
 
         return dtoString;

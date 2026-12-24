@@ -51,24 +51,14 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
 
     public async Task<string> InputAsync(string[] args)
     {
-        const string usage = "Kullanım: /input <url> <belirteç> <değer> --button <buton belirteci>";
-        if (args is not [var address, .. var fieldArgs])
-            return usage;
-
-        string? button = null;
-        if (fieldArgs is [.. var remainingArgs, "--button", var buttonSelector])
-        {
-            fieldArgs = remainingArgs;
-            button = buttonSelector;
-        }
-
-        if (fieldArgs.Length % 2 != 0 || fieldArgs.Contains("--button"))
-            return usage;
-
-        var fields = fieldArgs.Chunk(2).Select(pair => (Selector: pair[0], Value: pair[1])).ToList();
+        var button = args is [.., "--button", var selector] ? selector : null;
+        var fields = args.Skip(1).TakeWhile(arg => arg != "--button").Chunk(2).ToList();
+        if (fields.Count == 0 || fields[^1].Length != 2 || (button is null && args.Contains("--button")))
+            return "Kullanım: /input <url> <belirteç> <değer> [--button <buton belirteci>]";
 
         try
         {
+            var address = args[0];
             if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
                 throw new InvalidUrlException(address);
 
@@ -77,7 +67,30 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
             var page = await browser.NewPageAsync();
             await page.GotoAsync(address);
 
-            var dtoString = InputResponseDtoHelper.PrepareString(new InputResponseDto());
+            var results = new List<InputFieldResultDto>();
+            foreach (var field in fields)
+                results.Add(await FillFieldAsync(page, field[0], field[1]));
+
+            var dto = new InputResponseDto { Address = address, Fields = results };
+
+            if (results.All(result => result.IsFound))
+            {
+                if (button is null)
+                    await page.Locator(fields[^1][0]).First.PressAsync("Enter");
+                else
+                    await page.Locator(button).First.ClickAsync();
+
+                await Task.Delay(2000);
+                await page.WaitForLoadStateAsync();
+
+                var errors = await page.Locator("[role='alert'], [class*='error' i], .text-danger")
+                    .Filter(new() { Visible = true })
+                    .AllInnerTextsAsync();
+
+                dto = dto with { FinalUrl = page.Url, ErrorMessage = errors.FirstOrDefault(text => text.Any(char.IsLetter)) };
+            }
+
+            var dtoString = InputResponseDtoHelper.PrepareString(dto);
             return await docsWriter.WriteReport(dtoString);
         }
         catch (Exception ex)
@@ -165,6 +178,23 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
         catch (Exception ex)
         {
             return $"Bir hatayla karşılaştık. Hata mesajı: {ex.Message}";
+        }
+    }
+
+    private static async Task<InputFieldResultDto> FillFieldAsync(IPage page, string selector, string value)
+    {
+        var result = new InputFieldResultDto { Selector = selector, Value = value };
+        try
+        {
+            var field = page.Locator(selector).First;
+            await field.FillAsync(value, new() { Timeout = 5000 });
+            var message = await field.EvaluateAsync<string?>("element => element.validationMessage");
+
+            return result with { IsFound = true, IsValid = string.IsNullOrEmpty(message), ValidationMessage = message };
+        }
+        catch (Exception)
+        {
+            return result;
         }
     }
 }
