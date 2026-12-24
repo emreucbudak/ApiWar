@@ -17,9 +17,9 @@
 
 ## Overview
 
-ApiWar is a .NET 10 console application for testing APIs and web applications that you own or are allowed to test. You type slash commands at an interactive prompt. Help texts and messages are in Turkish. Test results are written as plain text files to a report folder that you choose for the session.
+ApiWar is a .NET 10 console application for testing APIs and web applications that you own or are allowed to test. You type slash commands at an interactive prompt. Help texts and messages are in Turkish. Reports appear in the console by default. Set a [report path](#session-report-folder) with `/dosyayolu` to also save each report as a new TXT file for the rest of the session.
 
-The project is in early development. The command surface and the reporting pipeline are in place. Each test prints its report to the console and saves it to a new TXT file in the report folder. Only the Endpoint, Load, Rate Limit, and Input tests collect real result data today.
+The project is in early development. Only the Endpoint, Load, Rate Limit, and Input tests collect real result data today.
 
 ## Project status
 
@@ -36,7 +36,7 @@ ApiWar recognizes **10 test categories**: four API tests and six Web tests.
 | Starts and closes headless Chromium without opening a page | Empty-result report | Session, Logout, SQL Injection Form |
 
 - **Each test prints its report to the console** and saves the same text to a new TXT file in the [session report folder](#session-report-folder), if one is set.
-- **Errors do not close the application.** If a test fails, ApiWar prints `Bir hatayla karşılaştık. Hata mesajı: <message>` and returns to the prompt.
+- **Test errors return you to the prompt.** If an exception stops a test before it produces a report, ApiWar prints the error in the console. [Endpoint reports](#endpoint-response) include HTTP 4xx and 5xx responses.
 - **An empty-result report** has the test's Turkish title and the line `Henüz sonuç verisi yok.` It is written until the test collects data.
 - **The repository has no automated tests and no CI pipeline yet.**
 
@@ -80,7 +80,8 @@ ApiWar shows a banner and the `ApiWar =>` prompt. Press **Ctrl+C** to exit.
 
 - Every command starts with `/`. Other input returns `Geçersiz giriş. Komutlar / ile başlamalıdır.`
 - Command names are not case-sensitive. Arguments are passed as typed.
-- Separate the command and each argument with spaces. Arguments cannot contain spaces.
+- Separate commands and arguments with spaces. Each test argument must be a single token, even when quoted.
+- `/dosyayolu` and `/proxyyukle` treat the rest of the line as one path. Paths can contain spaces, with or without surrounding double quotes. For example, `/dosyayolu "Test Reports"` selects the folder `Test Reports`.
 - Replace each placeholder in this document, including its angle brackets, with a value.
 - An unknown command returns `Geçersiz komut. Komutları görmek için /yardim yazın.`
 
@@ -227,10 +228,10 @@ Only Input fills its report. The other five commands write an empty-result repor
 
 #### Input response
 
-For example, this command fills two fields and clicks a button:
+This example fills two fields on a local feedback form and clicks the submit button. Use sample values because the console and TXT report show field values in plain text.
 
 ```text
-/input http://localhost:5000/login #email ali@example.com #password 1234 --button #submit
+/input http://localhost:5000/feedback #topic Design #rating 5 --button #submit
 ```
 
 - A selector is a CSS selector, such as `#email` for an ID or `.email` for a class. If it matches several elements, the first one is used.
@@ -258,16 +259,18 @@ Every test follows the same path:
 
 1. The facade fills the test's response DTO from [`ApiWar.Application/Dtos`](ApiWar.Application/Dtos).
 2. The matching static helper in [`ApiWar.Application/Helpers`](ApiWar.Application/Helpers), such as [`EndpointResponseDtoHelper`](ApiWar.Application/Helpers/EndpointResponseDtoHelper.cs), turns the DTO into text with `PrepareString`.
-3. [`DocsWriter`](ApiWar.Infrastructure/Reporting/DocsWriter.cs), the implementation of [`IDocsWriter`](ApiWar.Application/Reporting/IDocsWriter.cs), writes the text to a new TXT file under the path stored in [`ConsoleContext.FilePath`](ApiWar.Application/Contexts/ConsoleContext.cs). If writing fails, it adds a warning to the text.
+3. [`DocsWriter`](ApiWar.Infrastructure/Reporting/DocsWriter.cs) returns the report text unchanged when [`ConsoleContext.FilePath`](ApiWar.Application/Contexts/ConsoleContext.cs) is unset. If a path is set, it also saves the report to a new TXT file. If writing fails, it returns the report with a warning.
 4. The test method returns the text from `DocsWriter`. `ExecuteAsync` passes it to `CommandRouter`, and the prompt loop prints it.
 
-Each test method catches every exception and returns `Bir hatayla karşılaştık. Hata mesajı: <exception message>` instead of the report. By design, failed tests appear only in the console and are not written to a report file.
+Endpoint treats HTTP 4xx and 5xx responses as results. For example, a 404 appears in the report with `İstek başarılı mı? Hayır`. The same report is saved when a report path is set.
+
+If an exception stops a test before it produces a report, the console displays `Bir hatayla karşılaştık. Hata mesajı: <exception message>` and no report file is created. Load and Rate Limit can still produce a report when individual requests go unanswered.
 
 There is one response DTO and one helper for each of the 10 categories. All 10 DTOs define their result fields, and every helper formats them with Turkish labels. `InputResponseDto` holds one `InputFieldResultDto` for each field. Only the Endpoint, Load, Rate Limit, and Input tests fill their DTOs. The other six tests pass an empty DTO, so their helpers return the title and `Henüz sonuç verisi yok.`
 
 Reports are plain text. **Response bodies and the values typed into form fields are written unmasked.** Treat report files as sensitive if they contain passwords, tokens, or personal data.
 
-Planned formats include console output, JSON, Markdown, HTML, and SARIF. Each finding should identify the test category, endpoint, HTTP method, expected and observed behavior, response status, and timing. Reports should include masked evidence, risk and confidence levels, reproduction steps, and suggested remediation.
+Planned formats include JSON, Markdown, HTML, and SARIF. Each finding should identify the test category, endpoint, HTTP method, expected and observed behavior, response status, and timing. Reports should include masked evidence, risk and confidence levels, reproduction steps, and suggested remediation.
 
 ## Known limitations
 
@@ -317,7 +320,7 @@ flowchart TD
 
 - `ApiTestFacade` receives [`ILoadCheckService`](ApiWar.Application/Testing/Services/ILoadCheckService.cs), [`IProxyRotatorService`](ApiWar.Application/Proxy/IProxyRotatorService.cs), and `IDocsWriter`.
 - `WebTestFacade` receives [`ISqlInjectionUrlService`](ApiWar.Application/Testing/Services/ISqlInjectionUrlService.cs) and `IDocsWriter`.
-- `ILoadCheckService` declares `CreateControls(int count)`. [`LoadCheckService`](ApiWar.Infrastructure/Testing/Services/LoadCheckService.cs) returns an empty `Task<RequestResult>` array of that length. Load and Rate Limit fill it with requests.
+- [`LoadCheckService`](ApiWar.Infrastructure/Testing/Services/LoadCheckService.cs) implements `ILoadCheckService.CreateControls(int count)` by allocating a `Task<RequestResult>[]` array of the requested length. `ApiTestFacade` starts the requests and collects their results.
 - `ISqlInjectionUrlService` declares `CheckAndPrepare(string url)`. [`SqlInjectionUrlService`](ApiWar.Infrastructure/Testing/Services/SqlInjectionUrlService.cs) throws `MissingQueryParameterException` if the address has no query parameter. Otherwise it returns the address unchanged for now.
 
 Session state lives in static classes: [`ConsoleContext`](ApiWar.Application/Contexts/ConsoleContext.cs) holds the report path, [`ProxyContext`](ApiWar.Application/Contexts/ProxyContext.cs) holds the read-only proxy list, and `WebContext` is empty.
@@ -447,7 +450,7 @@ flowchart LR
 - [x] Load, clear, and rotate a proxy list in memory
 - [x] Send endpoint requests and build `EndpointResponseDto`
 - [x] Send the authentication POST request
-- [x] Send concurrent Load and Rate Limit requests through `LoadCheckService`
+- [x] Allocate the task array in `LoadCheckService` and manage Load and Rate Limit requests in `ApiTestFacade`
 - [x] Measure the success rate and response times in Load
 - [x] Route Load requests through the proxy list
 - [x] Keep Load and Rate Limit running when a request gets no response
