@@ -32,8 +32,8 @@ ApiWar recognizes **10 test categories**: four API tests and six Web tests.
 | Sends the given number of GET requests at the same time and checks for throttling | Formatted Turkish rate limit report | Rate Limit |
 | Fills form fields in headless Chromium, submits the form, and checks the page | Formatted Turkish input report | Input |
 | Sends an HTTP POST without evaluating the response | Empty-result report | Authentication and Authorization |
-| Opens headless Chromium and navigates to the supplied address | Empty-result report | Login |
-| Starts and closes headless Chromium without opening a page | Empty-result report | Session, Logout, SQL Injection URL, SQL Injection Form |
+| Opens headless Chromium and navigates to the supplied address | Empty-result report | Login, SQL Injection URL |
+| Starts and closes headless Chromium without opening a page | Empty-result report | Session, Logout, SQL Injection Form |
 
 - **Each test prints its report to the console** and saves the same text to a new TXT file in the [session report folder](#session-report-folder), if one is set.
 - **Errors do not close the application.** If a test fails, ApiWar prints `Bir hatayla karşılaştık. Hata mesajı: <message>` and returns to the prompt.
@@ -220,10 +220,10 @@ Each test has its own command. If the arguments are missing or do not match the 
 | **Input** | `/input <url> <selector> <value> [--button <selector>]` | **Implemented.** Fills one or more fields, submits the form once, and checks the resulting page. Writes a formatted report. |
 | **Session** | `/session` | Starts and closes Chromium. No session checks run. |
 | **Logout** | `/logout` | Starts and closes Chromium. No sign-out occurs. |
-| **SQL Injection URL** | `/sqlurl <url>` | Accepts a URL. Starts and closes Chromium without opening the URL. |
+| **SQL Injection URL** | `/sqlurl <url>` | Requires a URL with at least one query parameter, such as `?id=5`. Opens the address in a new page. No injection checks run yet. |
 | **SQL Injection Form** | `/sqlform <url>` | Accepts a URL. Starts and closes Chromium without opening the URL. |
 
-Only Input fills its report. The other five commands write an empty-result report. Login, Input, and both SQL Injection commands check their URL the same way as the API commands, before Chromium starts.
+Only Input fills its report. The other five commands write an empty-result report. Login, Input, and both SQL Injection commands check their URL the same way as the API commands, before Chromium starts. If the `/sqlurl` address has no query parameter, the command returns `Bir hatayla karşılaştık. Hata mesajı: Adreste parametre yok: '<url>'. Örnek: https://example.com/urunler?id=5`.
 
 #### Input response
 
@@ -295,6 +295,7 @@ flowchart TD
     Api -->|Load, Rate Limit| Load["LoadCheckService"]
     Api -->|Load| Rotator
     Web -->|All six commands| Chromium["Playwright Chromium"]
+    Web -->|SQL Injection URL| SqlUrl["SqlInjectionUrlService"]
     Api -->|DTO| Helpers["ResponseDto helpers"]
     Web -->|DTO| Helpers
     Helpers -->|Report text| Writer["DocsWriter"]
@@ -308,15 +309,16 @@ flowchart TD
 
 | Lifetime | Registrations |
 |---|---|
-| Singleton | `CommandRouter`, `ConsoleCommandDispatcher`, `ProxyCommandService`, `ProxyRotatorService`, `LoadCheckService`, `DocsWriter`, `TestFacadeFactory` |
+| Singleton | `CommandRouter`, `ConsoleCommandDispatcher`, `ProxyCommandService`, `ProxyRotatorService`, `LoadCheckService`, `SqlInjectionUrlService`, `DocsWriter`, `TestFacadeFactory` |
 | Singleton delegates | `Func<ApiTestFacade>` and `Func<WebTestFacade>` |
 | Transient | `ApiTestFacade` and `WebTestFacade` |
 
 [`TestFacadeFactory`](ApiWar.Infrastructure/Testing/Factories/TestFacadeFactory.cs) calls the matching delegate for each test command, so every test command gets a fresh facade from the container.
 
 - `ApiTestFacade` receives [`ILoadCheckService`](ApiWar.Application/Testing/Services/ILoadCheckService.cs), [`IProxyRotatorService`](ApiWar.Application/Proxy/IProxyRotatorService.cs), and `IDocsWriter`.
-- `WebTestFacade` receives `IDocsWriter`.
+- `WebTestFacade` receives [`ISqlInjectionUrlService`](ApiWar.Application/Testing/Services/ISqlInjectionUrlService.cs) and `IDocsWriter`.
 - `ILoadCheckService` declares `CreateControls(int count)`. [`LoadCheckService`](ApiWar.Infrastructure/Testing/Services/LoadCheckService.cs) returns an empty `Task<RequestResult>` array of that length. Load and Rate Limit fill it with requests.
+- `ISqlInjectionUrlService` declares `CheckAndPrepare(string url)`. [`SqlInjectionUrlService`](ApiWar.Infrastructure/Testing/Services/SqlInjectionUrlService.cs) throws `MissingQueryParameterException` if the address has no query parameter. Otherwise it returns the address unchanged for now.
 
 Session state lives in static classes: [`ConsoleContext`](ApiWar.Application/Contexts/ConsoleContext.cs) holds the report path, [`ProxyContext`](ApiWar.Application/Contexts/ProxyContext.cs) holds the read-only proxy list, and `WebContext` is empty.
 
@@ -368,6 +370,7 @@ ApiWar/
 │   ├── Exceptions/
 │   │   ├── InvalidHttpMethodException.cs
 │   │   ├── InvalidUrlException.cs
+│   │   ├── MissingQueryParameterException.cs
 │   │   └── RequestTimeoutException.cs
 │   ├── Helpers/
 │   │   └── <Category>ResponseDtoHelper.cs   # One helper per response DTO above
@@ -383,6 +386,7 @@ ApiWar/
 │   │   │   └── ITestFacadeFactory.cs
 │   │   └── Services/
 │   │       ├── ILoadCheckService.cs
+│   │       ├── ISqlInjectionUrlService.cs
 │   │       └── RequestResult.cs
 │   └── ApiWar.Application.csproj
 │
@@ -406,7 +410,8 @@ ApiWar/
 │   │   ├── Factories/
 │   │   │   └── TestFacadeFactory.cs
 │   │   └── Services/
-│   │       └── LoadCheckService.cs
+│   │       ├── LoadCheckService.cs
+│   │       └── SqlInjectionUrlService.cs
 │   └── ApiWar.Infrastructure.csproj
 │
 ├── ApiWar.Console/
@@ -448,10 +453,11 @@ flowchart LR
 - [x] Keep Load and Rate Limit running when a request gets no response
 - [x] Detect throttling and measure the average response time in Rate Limit
 - [x] Add Playwright and start Chromium in all six Web commands
-- [x] Navigate to the supplied address in Login and Input
+- [x] Navigate to the supplied address in Login, Input, and SQL Injection URL
 - [x] Fill and submit forms in Input, and report field validity, the final address, and the page error
 - [x] Add a response DTO and a report helper for every test category
 - [x] Validate test URLs with `InvalidUrlException`
+- [x] Require a query parameter in SQL Injection URL with `MissingQueryParameterException`
 - [x] Report malformed HTTP methods and timeouts with `InvalidHttpMethodException` and `RequestTimeoutException`
 - [x] Set a session report folder with `/dosyayolu` and save each report to a new dated TXT file
 - [x] Define result fields for all response DTOs and format every report with Turkish labels
