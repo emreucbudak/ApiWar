@@ -14,8 +14,6 @@ public static class SqlInjectionUrlResponseDtoHelper
             {title}
             Test adı: {(string.IsNullOrWhiteSpace(dto.TestName) ? "Belirtilmedi" : dto.TestName)}
             Test tamamlandı mı? {(dto.IsCompleted ? "Evet" : "Hayır")}
-            Sonuç özeti: {(string.IsNullOrWhiteSpace(dto.ResultSummary) ? "Henüz sonuç yok" : dto.ResultSummary)}
-            Test süresi: {dto.DurationMs:F2} ms
             Hata mesajı: {(string.IsNullOrWhiteSpace(dto.ErrorMessage) ? "Yok" : dto.ErrorMessage)}
             """;
 

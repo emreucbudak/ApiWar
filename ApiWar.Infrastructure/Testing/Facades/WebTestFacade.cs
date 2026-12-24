@@ -153,9 +153,23 @@ public sealed class WebTestFacade(ISqlInjectionUrlService sqlInjectionUrlService
             using var playwright = await Playwright.CreateAsync();
             await using var browser = await playwright.Chromium.LaunchAsync();
             var page = await browser.NewPageAsync();
-            await page.GotoAsync(preparedUrl);
+            var currentPage = await page.GotoAsync(url);
+            var pageWithParameter = await page.GotoAsync(preparedUrl);
+            var dto = new SqlInjectionUrlResponseDto()
+            {
+                TestName = "SQL Injection URL Testi",
+                OriginalUrl = url,
+                PreparedUrl = preparedUrl,
+                IsCompleted = true,
+                ErrorMessage = pageWithParameter?.Status is not null && pageWithParameter.Status >= 400 || currentPage == pageWithParameter
+                    ? "SQL Injection olabileceğini gösteren bulgular bulundu!"
+                    : "SQL Injection olabileceğini gösteren bulgular bulunamadı ama Blind SQL Injection hala olabilir!",
+                
+                
 
-            var dtoString = SqlInjectionUrlResponseDtoHelper.PrepareString(new SqlInjectionUrlResponseDto());
+
+            };
+            var dtoString = SqlInjectionUrlResponseDtoHelper.PrepareString(dto);
             return await docsWriter.WriteReport(dtoString);
         }
         catch (Exception ex)
