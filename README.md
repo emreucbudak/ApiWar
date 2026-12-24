@@ -19,7 +19,7 @@
 
 ApiWar is a .NET 10 console application for testing APIs and web applications that you own or are allowed to test. You type slash commands at an interactive prompt. Help texts and messages are in Turkish. Reports appear in the console by default. Set a [report path](#session-report-folder) with `/dosyayolu` to also save each report as a new TXT file for the rest of the session.
 
-The project is in early development. Only the Endpoint, Load, Rate Limit, and Input tests collect real result data today.
+The project is in early development. **Five of the ten test categories populate their reports.** Endpoint, Load, Rate Limit, and Input report observations or measurements. SQL Injection URL reports a preliminary assessment that cannot confirm or rule out a vulnerability.
 
 ## Project status
 
@@ -32,7 +32,8 @@ ApiWar recognizes **10 test categories**: four API tests and six Web tests.
 | Sends the given number of GET requests at the same time and checks for throttling | Formatted Turkish rate limit report | Rate Limit |
 | Fills form fields in headless Chromium, submits the form, and checks the page | Formatted Turkish input report | Input |
 | Sends an HTTP POST without evaluating the response | Empty-result report | Authentication and Authorization |
-| Opens headless Chromium and navigates to the supplied address | Empty-result report | Login, SQL Injection URL |
+| Produces a preliminary assessment | Test name, completion status, and assessment message | SQL Injection URL |
+| Opens headless Chromium and navigates to the supplied address | Empty-result report | Login |
 | Starts and closes headless Chromium without opening a page | Empty-result report | Session, Logout, SQL Injection Form |
 
 - **Each test prints its report to the console** and saves the same text to a new TXT file in the [session report folder](#session-report-folder), if one is set.
@@ -221,10 +222,10 @@ Each test has its own command. If the arguments are missing or do not match the 
 | **Input** | `/input <url> <selector> <value> [--button <selector>]` | **Implemented.** Fills one or more fields, submits the form once, and checks the resulting page. Writes a formatted report. |
 | **Session** | `/session` | Starts and closes Chromium. No session checks run. |
 | **Logout** | `/logout` | Starts and closes Chromium. No sign-out occurs. |
-| **SQL Injection URL** | `/sqlurl <url>` | Requires a URL with at least one query parameter, such as `?id=5`. Opens the address in a new page. No injection checks run yet. |
+| **SQL Injection URL** | `/sqlurl <url>` | **Experimental.** Reports whether the check completed and displays a [preliminary assessment](#sql-injection-url-report). |
 | **SQL Injection Form** | `/sqlform <url>` | Accepts a URL. Starts and closes Chromium without opening the URL. |
 
-Only Input fills its report. The other five commands write an empty-result report. Login, Input, and both SQL Injection commands check their URL the same way as the API commands, before Chromium starts. If the `/sqlurl` address has no query parameter, the command returns `Bir hatayla karşılaştık. Hata mesajı: Adreste parametre yok: '<url>'. Örnek: https://example.com/urunler?id=5`.
+Input and SQL Injection URL populate their reports. Login, Session, Logout, and SQL Injection Form still return empty-result reports. Web commands that accept a URL validate it before launching Chromium.
 
 #### Input response
 
@@ -253,11 +254,23 @@ This example fills two fields on a local feedback form and clicks the submit but
 | `FinalUrl` | Page address after submitting | `Gönderdikten sonraki adres` (`Belirtilmedi` if the form was not submitted) |
 | `ErrorMessage` | First visible text in an element with `role="alert"`, a class name containing `error`, or the class `text-danger` | `Hata mesajı` (`Yok` if none) |
 
+#### SQL Injection URL report
+
+The [report helper](ApiWar.Application/Helpers/SqlInjectionUrlResponseDtoHelper.cs) displays three fields from [`SqlInjectionUrlResponseDto`](ApiWar.Application/Dtos/SqlInjectionUrlResponseDto.cs). The DTO also stores `OriginalUrl` and `PreparedUrl`, which the helper omits from the report.
+
+| Report label | Field | Meaning |
+|---|---|---|
+| `Test adı` | `TestName` | Name of the check |
+| `Test tamamlandı mı?` | `IsCompleted` | Whether the check finished |
+| `Hata mesajı` | `ErrorMessage` | Preliminary assessment, including when the check found no indication of a problem |
+
+**A completed check can still give an incorrect assessment.** The message alone cannot establish whether the application is vulnerable or safe.
+
 ## Reporting
 
 Every test follows the same path:
 
-1. The facade fills the test's response DTO from [`ApiWar.Application/Dtos`](ApiWar.Application/Dtos).
+1. The facade creates the test's response DTO from [`ApiWar.Application/Dtos`](ApiWar.Application/Dtos) and fills in any available results.
 2. The matching static helper in [`ApiWar.Application/Helpers`](ApiWar.Application/Helpers), such as [`EndpointResponseDtoHelper`](ApiWar.Application/Helpers/EndpointResponseDtoHelper.cs), turns the DTO into text with `PrepareString`.
 3. [`DocsWriter`](ApiWar.Infrastructure/Reporting/DocsWriter.cs) returns the report text unchanged when [`ConsoleContext.FilePath`](ApiWar.Application/Contexts/ConsoleContext.cs) is unset. If a path is set, it also saves the report to a new TXT file. If writing fails, it returns the report with a warning.
 4. The test method returns the text from `DocsWriter`. `ExecuteAsync` passes it to `CommandRouter`, and the prompt loop prints it.
@@ -266,7 +279,7 @@ Endpoint treats HTTP 4xx and 5xx responses as results. For example, a 404 appear
 
 If an exception stops a test before it produces a report, the console displays `Bir hatayla karşılaştık. Hata mesajı: <exception message>` and no report file is created. Load and Rate Limit can still produce a report when individual requests go unanswered.
 
-There is one response DTO and one helper for each of the 10 categories. All 10 DTOs define their result fields, and every helper formats them with Turkish labels. `InputResponseDto` holds one `InputFieldResultDto` for each field. Only the Endpoint, Load, Rate Limit, and Input tests fill their DTOs. The other six tests pass an empty DTO, so their helpers return the title and `Henüz sonuç verisi yok.`
+Each of the 10 categories has a response DTO and a helper that formats the report in Turkish. Five categories still pass an empty DTO and display just the title and `Henüz sonuç verisi yok.` See [Project status](#project-status) for the breakdown.
 
 Reports are plain text. **Response bodies and the values typed into form fields are written unmasked.** Treat report files as sensitive if they contain passwords, tokens, or personal data.
 
@@ -321,7 +334,7 @@ flowchart TD
 - `ApiTestFacade` receives [`ILoadCheckService`](ApiWar.Application/Testing/Services/ILoadCheckService.cs), [`IProxyRotatorService`](ApiWar.Application/Proxy/IProxyRotatorService.cs), and `IDocsWriter`.
 - `WebTestFacade` receives [`ISqlInjectionUrlService`](ApiWar.Application/Testing/Services/ISqlInjectionUrlService.cs) and `IDocsWriter`.
 - [`LoadCheckService`](ApiWar.Infrastructure/Testing/Services/LoadCheckService.cs) implements `ILoadCheckService.CreateControls(int count)` by allocating a `Task<RequestResult>[]` array of the requested length. `ApiTestFacade` starts the requests and collects their results.
-- `ISqlInjectionUrlService` declares `CheckAndPrepare(string url)`. [`SqlInjectionUrlService`](ApiWar.Infrastructure/Testing/Services/SqlInjectionUrlService.cs) throws `MissingQueryParameterException` if the address has no query parameter. Otherwise it returns the address unchanged for now.
+- [`SqlInjectionUrlService`](ApiWar.Infrastructure/Testing/Services/SqlInjectionUrlService.cs) handles URL validation and preparation through `ISqlInjectionUrlService.CheckAndPrepare`. `WebTestFacade` assembles the report data.
 
 Session state lives in static classes: [`ConsoleContext`](ApiWar.Application/Contexts/ConsoleContext.cs) holds the report path, [`ProxyContext`](ApiWar.Application/Contexts/ProxyContext.cs) holds the read-only proxy list, and `WebContext` is empty.
 
@@ -461,6 +474,7 @@ flowchart LR
 - [x] Add a response DTO and a report helper for every test category
 - [x] Validate test URLs with `InvalidUrlException`
 - [x] Require a query parameter in SQL Injection URL with `MissingQueryParameterException`
+- [x] Report completion status and a preliminary assessment for SQL Injection URL
 - [x] Report malformed HTTP methods and timeouts with `InvalidHttpMethodException` and `RequestTimeoutException`
 - [x] Set a session report folder with `/dosyayolu` and save each report to a new dated TXT file
 - [x] Define result fields for all response DTOs and format every report with Turkish labels
@@ -470,10 +484,11 @@ flowchart LR
 
 ### Remaining work
 
-- [ ] Fill the remaining six response DTOs with real test results
+- [ ] Populate the five remaining response DTOs for Authentication and Authorization, Login, Session, Logout, and SQL Injection Form
 - [ ] Evaluate authentication responses and expected authorization outcomes
 - [ ] Share browser state through `WebContext` and verify login, session, and logout behavior
-- [ ] Implement SQL Injection URL and SQL Injection Form checks
+- [ ] Validate the accuracy of SQL Injection URL assessments
+- [ ] Implement the SQL Injection Form check
 - [ ] Route the other tests through the proxy list and support proxy credentials
 - [ ] Add reusable target configuration, request limits, and timeouts
 - [ ] Compare responses against a baseline
