@@ -78,8 +78,8 @@ ApiWar shows a banner and the `ApiWar =>` prompt. Press **Ctrl+C** to exit.
 ### Command rules
 
 - Every command starts with `/`. Other input returns `Geçersiz giriş. Komutlar / ile başlamalıdır.`
-- Command names and test options are not case-sensitive. URLs and HTTP methods are passed as typed.
-- Separate the command, the option, and each argument with spaces. Arguments cannot contain spaces.
+- Command names are not case-sensitive. Arguments are passed as typed.
+- Separate the command and each argument with spaces. Arguments cannot contain spaces.
 - Replace each placeholder in this document, including its angle brackets, with a value.
 - An unknown command returns `Geçersiz komut. Komutları görmek için /yardim yazın.`
 
@@ -93,10 +93,10 @@ ApiWar shows a banner and the `ApiWar =>` prompt. Press **Ctrl+C** to exit.
 | `/dosyayolu <folder-path>` | Set the folder where each test opens a new TXT report for this session. |
 | `/proxyyukle <file-path>` | Load a proxy list into memory. |
 | `/proxytemizle` | Clear the in-memory proxy list. The source file is not changed. |
-| `/api <option> [arguments]` | Run an [API test](#api-testing). |
-| `/web <option> [arguments]` | Run a [Web test](#web-testing). |
+| `/endpoint`, `/authentication`, `/load`, `/ratelimit` | Run an [API test](#api-testing). |
+| `/login`, `/input`, `/session`, `/logout`, `/sqlurl`, `/sqlform` | Run a [Web test](#web-testing). |
 
-`/yardim`, `/nasilkullanilir`, `/neyapar`, and `/proxytemizle` take no arguments. If you add any, ApiWar returns `Bu komut parametre kabul etmiyor.` or ignores them for `/proxytemizle`. `/yardim` does not list `/api` and `/web`. `/nasilkullanilir` lists all 10 test commands with their arguments.
+`/yardim`, `/nasilkullanilir`, `/neyapar`, and `/proxytemizle` take no arguments. If you add any, ApiWar returns `Bu komut parametre kabul etmiyor.` or ignores them for `/proxytemizle`. `/yardim` does not list the test commands. `/nasilkullanilir` lists all 10 of them.
 
 ### Session report folder
 
@@ -135,7 +135,7 @@ Use a local development API that you control. If its health endpoint listens at 
 
 ```text
 /dosyayolu raporlar
-/api endpoint http://localhost:5000/health GET
+/endpoint http://localhost:5000/health GET
 ```
 
 The second command sends a real request, prints a report like the one below, and saves the same text to a new dated file in `raporlar`. Values depend on your server.
@@ -154,7 +154,7 @@ Yanıt gövdesi:
 
 ## Test categories
 
-Both test commands reply `/<command> için bir seçenek belirtin.` when the option is missing and `Geçersiz seçenek.` when the option or its arguments do not match a row below.
+Each test has its own command. If the arguments are missing or do not match the row below, the command returns its usage, such as `Kullanım: /load <url> <istek-sayısı>`.
 
 ### API testing
 
@@ -162,10 +162,10 @@ Both test commands reply `/<command> için bir seçenek belirtin.` when the opti
 
 | Category | Command | Current behavior |
 |---|---|---|
-| **Endpoint** | `/api endpoint <url> <method>` | **Implemented.** Sends the request, measures the response, and writes a formatted report. |
-| **Authentication and Authorization** | `/api authentication <authentication-url> <authorization-url>` | Requires both URLs. Sends a POST to the first URL only. The response and access permissions are not checked. Writes an empty-result report. |
-| **Load** | `/api load <url> <request-count>` | Requires a URL and a positive integer. **Implemented.** Sends that many GET requests at the same time, through the [proxy list](#proxy-list) if one is loaded, and waits for all of them. Writes a formatted report. |
-| **Rate Limit** | `/api rate limit <url> <client-count>` | Requires a URL and a positive integer. **Implemented.** Sends one GET request per client at the same time and waits for all of them. Writes a formatted report. |
+| **Endpoint** | `/endpoint <url> <method>` | **Implemented.** Sends the request, measures the response, and writes a formatted report. |
+| **Authentication and Authorization** | `/authentication <authentication-url> <authorization-url>` | Requires both URLs. Sends a POST to the first URL only. The response and access permissions are not checked. Writes an empty-result report. |
+| **Load** | `/load <url> <request-count>` | Requires a URL and a positive integer. **Implemented.** Sends that many GET requests at the same time, through the [proxy list](#proxy-list) if one is loaded, and waits for all of them. Writes a formatted report. |
+| **Rate Limit** | `/ratelimit <url> <client-count>` | Requires a URL and a positive integer. **Implemented.** Sends one GET request per client at the same time and waits for all of them. Writes a formatted report. |
 
 - `<url>` must be an absolute `http` or `https` URL, such as `http://localhost:5000/health`.
 - Every URL is checked before any request is sent. An invalid one, such as `localhost:5000` or `abc`, returns `Bir hatayla karşılaştık. Hata mesajı: Geçersiz URL: '<url>'. Adres http:// veya https:// ile başlayan tam bir adres olmalıdır.`
@@ -215,12 +215,12 @@ Both test commands reply `/<command> için bir seçenek belirtin.` when the opti
 
 | Category | Command | Current behavior |
 |---|---|---|
-| **Login** | `/web login <address>` | Opens the address in a new page. No sign-in occurs. |
-| **Input** | `/web input <address>` | Opens the address in a new page. No input checks run. |
-| **Session** | `/web session` | Starts and closes Chromium. No session checks run. |
-| **Logout** | `/web logout` | Starts and closes Chromium. No sign-out occurs. |
-| **SQL Injection URL** | `/web sql injection url <url>` | Accepts a URL. Starts and closes Chromium without opening the URL. |
-| **SQL Injection Form** | `/web sql injection form <url>` | Accepts a URL. Starts and closes Chromium without opening the URL. |
+| **Login** | `/login <url>` | Opens the address in a new page. No sign-in occurs. |
+| **Input** | `/input <url> [<selector> <value> ...] [--button <selector>]` | Opens the address in a new page. Reads the selector and value pairs and the button selector, but does not fill the fields or click the button yet. `--button` must come last. |
+| **Session** | `/session` | Starts and closes Chromium. No session checks run. |
+| **Logout** | `/logout` | Starts and closes Chromium. No sign-out occurs. |
+| **SQL Injection URL** | `/sqlurl <url>` | Accepts a URL. Starts and closes Chromium without opening the URL. |
+| **SQL Injection Form** | `/sqlform <url>` | Accepts a URL. Starts and closes Chromium without opening the URL. |
 
 All six commands write an empty-result report. Login, Input, and both SQL Injection commands check their URL the same way as the API commands, before Chromium starts.
 
@@ -235,7 +235,7 @@ Every test follows the same path:
 
 Each test method catches every exception and returns `Bir hatayla karşılaştık. Hata mesajı: <exception message>` instead of the report. By design, failed tests appear only in the console and are not written to a report file.
 
-There is one DTO and one helper for each of the 10 categories. All 10 DTOs define their result fields, and every helper formats them with Turkish labels. Only the Endpoint, Load, and Rate Limit tests fill their DTOs. The other seven tests pass an empty DTO, so their helpers return the title and `Henüz sonuç verisi yok.`
+There is one response DTO and one helper for each of the 10 categories. All 10 DTOs define their result fields, and every helper formats them with Turkish labels. `InputResponseDto` holds one `InputFieldResultDto` for each field. Only the Endpoint, Load, and Rate Limit tests fill their DTOs. The other seven tests pass an empty DTO, so their helpers return the title and `Henüz sonuç verisi yok.`
 
 Reports are plain text. **Response bodies are written unmasked.** Treat report files as sensitive if the target returns tokens or personal data.
 
@@ -250,14 +250,14 @@ Planned formats include console output, JSON, Markdown, HTML, and SARIF. Each fi
 
 ## Architecture
 
-[`Program.cs`](ApiWar.Console/Program.cs) builds the dependency injection container, resolves `ICommandRouter` once, and runs the prompt loop. [`CommandRouter`](ApiWar.Infrastructure/Commands/CommandRouter.cs) splits each line into a command name and a parameter string and sends it to the matching handler. The loop prints nonempty strings returned by the router.
+[`Program.cs`](ApiWar.Console/Program.cs) builds the dependency injection container, resolves `ICommandRouter` once, and runs the prompt loop. [`CommandRouter`](ApiWar.Infrastructure/Commands/CommandRouter.cs) splits each line into a command name and a parameter string and looks up the handler for the command in a dictionary. For test commands, the facade picks the test method by command name, and the method reads its own arguments. The loop prints nonempty strings returned by the router.
 
 ```mermaid
 flowchart TD
     Prompt["Program.cs prompt loop"] --> Router["CommandRouter"]
     Router -->|/yardim, /nasilkullanilir, /neyapar, /dosyayolu| Dispatcher["ConsoleCommandDispatcher"]
     Router -->|/proxyyukle, /proxytemizle| ProxyService["ProxyCommandService"]
-    Router -->|/api, /web| Factory["TestFacadeFactory"]
+    Router -->|Test commands| Factory["TestFacadeFactory"]
     Dispatcher -->|Sets report path| ConsoleCtx["ConsoleContext"]
     ProxyService -->|Loads or clears| ProxyCtx["ProxyContext"]
     Rotator["ProxyRotatorService"] -->|Reads| ProxyCtx
@@ -284,7 +284,7 @@ flowchart TD
 | Singleton delegates | `Func<ApiTestFacade>` and `Func<WebTestFacade>` |
 | Transient | `ApiTestFacade` and `WebTestFacade` |
 
-[`TestFacadeFactory`](ApiWar.Infrastructure/Testing/Factories/TestFacadeFactory.cs) calls the matching delegate for each `/api` or `/web` command, so every test command gets a fresh facade from the container.
+[`TestFacadeFactory`](ApiWar.Infrastructure/Testing/Factories/TestFacadeFactory.cs) calls the matching delegate for each test command, so every test command gets a fresh facade from the container.
 
 - `ApiTestFacade` receives [`ILoadCheckService`](ApiWar.Application/Testing/Services/ILoadCheckService.cs), [`IProxyRotatorService`](ApiWar.Application/Proxy/IProxyRotatorService.cs), and `IDocsWriter`.
 - `WebTestFacade` receives `IDocsWriter`.
@@ -328,6 +328,7 @@ ApiWar/
 │   ├── Dtos/
 │   │   ├── AuthenticationAndAuthorizationResponseDto.cs
 │   │   ├── EndpointResponseDto.cs
+│   │   ├── InputFieldResultDto.cs
 │   │   ├── InputResponseDto.cs
 │   │   ├── LoadResponseDto.cs
 │   │   ├── LoginResponseDto.cs
@@ -341,7 +342,7 @@ ApiWar/
 │   │   ├── InvalidUrlException.cs
 │   │   └── RequestTimeoutException.cs
 │   ├── Helpers/
-│   │   └── <Category>ResponseDtoHelper.cs   # One helper per DTO above
+│   │   └── <Category>ResponseDtoHelper.cs   # One helper per response DTO above
 │   ├── Proxy/
 │   │   ├── IProxyCommandService.cs
 │   │   └── IProxyRotatorService.cs

@@ -11,37 +11,25 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
 {
     public async Task<string> ExecuteAsync(string command, string parameter)
     {
-        if (string.IsNullOrWhiteSpace(parameter))
-            return $"/{command} için bir seçenek belirtin.";
+        var args = parameter.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
-        var parts = parameter.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var task = parameter.ToLowerInvariant() switch
+        return command switch
         {
-            _ when parts is [var loginOption, var loginAddress]
-                && loginOption.Equals("login", StringComparison.OrdinalIgnoreCase) => LoginAsync(loginAddress),
-            _ when parts is [var option, var address]
-                && option.Equals("input", StringComparison.OrdinalIgnoreCase) => InputAsync(address),
-            "session" => SessionAsync(),
-            "logout" => LogoutAsync(),
-            _ when parts is [var sql, var injection, var target, var url]
-                && sql.Equals("sql", StringComparison.OrdinalIgnoreCase)
-                && injection.Equals("injection", StringComparison.OrdinalIgnoreCase) => target.ToLowerInvariant() switch
-                {
-                    "url" => SqlInjectionUrlAsync(url),
-                    "form" => SqlInjectionFormAsync(url),
-                    _ => null,
-                },
-            _ => null,
+            "login" => await LoginAsync(args),
+            "input" => await InputAsync(args),
+            "session" => await SessionAsync(args),
+            "logout" => await LogoutAsync(args),
+            "sqlurl" => await SqlInjectionUrlAsync(args),
+            "sqlform" => await SqlInjectionFormAsync(args),
+            _ => "Geçersiz seçenek.",
         };
-
-        if (task is null)
-            return "Geçersiz seçenek.";
-
-        return await task;
     }
 
-    public async Task<string> LoginAsync(string address)
+    public async Task<string> LoginAsync(string[] args)
     {
+        if (args is not [var address])
+            return "Kullanım: /login <url>";
+
         try
         {
             if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
@@ -61,8 +49,24 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
         }
     }
 
-    public async Task<string> InputAsync(string address)
+    public async Task<string> InputAsync(string[] args)
     {
+        const string usage = "Kullanım: /input <url> <belirteç> <değer> --button <buton belirteci>";
+        if (args is not [var address, .. var fieldArgs])
+            return usage;
+
+        string? button = null;
+        if (fieldArgs is [.. var remainingArgs, "--button", var buttonSelector])
+        {
+            fieldArgs = remainingArgs;
+            button = buttonSelector;
+        }
+
+        if (fieldArgs.Length % 2 != 0 || fieldArgs.Contains("--button"))
+            return usage;
+
+        var fields = fieldArgs.Chunk(2).Select(pair => (Selector: pair[0], Value: pair[1])).ToList();
+
         try
         {
             if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
@@ -82,8 +86,11 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
         }
     }
 
-    public async Task<string> SessionAsync()
+    public async Task<string> SessionAsync(string[] args)
     {
+        if (args.Length > 0)
+            return "Kullanım: /session";
+
         try
         {
             using var playwright = await Playwright.CreateAsync();
@@ -98,8 +105,11 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
         }
     }
 
-    public async Task<string> LogoutAsync()
+    public async Task<string> LogoutAsync(string[] args)
     {
+        if (args.Length > 0)
+            return "Kullanım: /logout";
+
         try
         {
             using var playwright = await Playwright.CreateAsync();
@@ -114,8 +124,11 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
         }
     }
 
-    public async Task<string> SqlInjectionUrlAsync(string url)
+    public async Task<string> SqlInjectionUrlAsync(string[] args)
     {
+        if (args is not [var url])
+            return "Kullanım: /sqlurl <url>";
+
         try
         {
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
@@ -133,8 +146,11 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
         }
     }
 
-    public async Task<string> SqlInjectionFormAsync(string url)
+    public async Task<string> SqlInjectionFormAsync(string[] args)
     {
+        if (args is not [var url])
+            return "Kullanım: /sqlform <url>";
+
         try
         {
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))

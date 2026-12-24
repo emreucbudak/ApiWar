@@ -7,22 +7,31 @@ public static class InputResponseDtoHelper
     public static string PrepareString(InputResponseDto dto)
     {
         const string title = "=== ApiWar Girdi Alanları Testi ===";
-        if (string.IsNullOrWhiteSpace(dto.Address) && dto.InputTypes is not { Count: > 0 }
-            && dto.TotalInputCount == 0 && dto.RequiredInputCount == 0
-            && dto.DisabledInputCount == 0 && dto.ReadOnlyInputCount == 0 && dto.HasValidation is null)
+        if (string.IsNullOrWhiteSpace(dto.Address) && dto.Fields.Count == 0
+            && string.IsNullOrWhiteSpace(dto.FinalUrl) && string.IsNullOrWhiteSpace(dto.ErrorMessage))
             return $"{title}{Environment.NewLine}Henüz sonuç verisi yok.";
+
+        var fields = dto.Fields.Count > 0
+            ? string.Join(Environment.NewLine, dto.Fields.Select(PrepareField))
+            : "Doldurulan alan yok";
 
         var dtoString = $"""
             {title}
             Sayfa adresi: {(string.IsNullOrWhiteSpace(dto.Address) ? "Belirtilmedi" : dto.Address)}
-            Toplam alan sayısı: {dto.TotalInputCount}
-            Zorunlu alan sayısı: {dto.RequiredInputCount}
-            Devre dışı alan sayısı: {dto.DisabledInputCount}
-            Salt okunur alan sayısı: {dto.ReadOnlyInputCount}
-            Girdi türleri: {(dto.InputTypes is { Count: > 0 } ? string.Join(", ", dto.InputTypes) : "Belirtilmedi")}
-            Girdi doğrulaması var mı? {dto.HasValidation switch { true => "Evet", false => "Hayır", null => "Değerlendirilmedi" }}
+            {fields}
+            Gönderdikten sonraki adres: {(string.IsNullOrWhiteSpace(dto.FinalUrl) ? "Belirtilmedi" : dto.FinalUrl)}
+            Sayfadaki hata: {(string.IsNullOrWhiteSpace(dto.ErrorMessage) ? "Yok" : dto.ErrorMessage)}
             """;
 
         return dtoString;
+    }
+
+    private static string PrepareField(InputFieldResultDto field)
+    {
+        var fieldString = $"{field.Selector}: {field.Value} | Bulundu: {(field.IsFound ? "Evet" : "Hayır")} | Geçerli: {field.IsValid switch { true => "Evet", false => "Hayır", null => "Değerlendirilmedi" }}";
+
+        return string.IsNullOrWhiteSpace(field.ValidationMessage)
+            ? fieldString
+            : $"{fieldString} | Mesaj: {field.ValidationMessage}";
     }
 }

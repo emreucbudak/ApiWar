@@ -20,40 +20,25 @@ public sealed class ApiTestFacade(
 
     public async Task<string> ExecuteAsync(string command, string parameter)
     {
-        if (string.IsNullOrWhiteSpace(parameter))
-            return $"/{command} için bir seçenek belirtin.";
+        var args = parameter.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
-        var parts = parameter.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var task = parameter.ToLowerInvariant() switch
+        return command switch
         {
-            _ when parts is [var authOption, var authenticationEndpoint, var authorizationTestEndpoint]
-                && authOption.Equals("authentication", StringComparison.OrdinalIgnoreCase)
-                => AuthenticationAndAuthorizationAsync(authenticationEndpoint, authorizationTestEndpoint),
-            _ when parts is [var load, var loadAddress, var requests]
-                && load.Equals("load", StringComparison.OrdinalIgnoreCase)
-                && int.TryParse(requests, out var requestCount) && requestCount > 0
-                => LoadAsync(loadAddress, requestCount),
-            _ when parts is [var rate, var limit, var rateLimitAddress, var count]
-                && rate.Equals("rate", StringComparison.OrdinalIgnoreCase)
-                && limit.Equals("limit", StringComparison.OrdinalIgnoreCase)
-                && int.TryParse(count, out var clientCount) && clientCount > 0
-                => RateLimitAsync(rateLimitAddress, clientCount),
-            _ when parts is [var option, var address, var method]
-                && option.Equals("endpoint", StringComparison.OrdinalIgnoreCase) => EndpointAsync(address, method),
-            _ => null,
+            "endpoint" => await EndpointAsync(args),
+            "authentication" => await AuthenticationAndAuthorizationAsync(args),
+            "load" => await LoadAsync(args),
+            "ratelimit" => await RateLimitAsync(args),
+            _ => "Geçersiz seçenek.",
         };
-
-        if (task is null)
-            return "Geçersiz seçenek.";
-
-        return await task;
     }
 
     public async Task<string> AuthenticationAndAuthorizationAsync(
-        string authenticationEndpoint,
-        string authorizationTestEndpoint,
+        string[] args,
         Dictionary<string, string>? authenticationParameters = null)
     {
+        if (args is not [var authenticationEndpoint, var authorizationTestEndpoint])
+            return "Kullanım: /authentication <giriş-url> <yetki-url>";
+
         try
         {
             if (!Uri.TryCreate(authenticationEndpoint, UriKind.Absolute, out var authenticationUri) || authenticationUri.Scheme is not ("http" or "https"))
@@ -80,8 +65,11 @@ public sealed class ApiTestFacade(
         }
     }
 
-    public async Task<string> LoadAsync(string address, int requestCount)
+    public async Task<string> LoadAsync(string[] args)
     {
+        if (args is not [var address, var requests] || !int.TryParse(requests, out var requestCount) || requestCount <= 0)
+            return "Kullanım: /load <url> <istek-sayısı>";
+
         try
         {
             if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
@@ -125,8 +113,11 @@ public sealed class ApiTestFacade(
         }
     }
 
-    public async Task<string> RateLimitAsync(string address, int clientCount)
+    public async Task<string> RateLimitAsync(string[] args)
     {
+        if (args is not [var address, var clients] || !int.TryParse(clients, out var clientCount) || clientCount <= 0)
+            return "Kullanım: /ratelimit <url> <istemci-sayısı>";
+
         try
         {
             if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
@@ -159,10 +150,12 @@ public sealed class ApiTestFacade(
     }
 
     public async Task<string> EndpointAsync(
-        string address,
-        string method,
+        string[] args,
         Dictionary<string, string>? bodyParameters = null)
     {
+        if (args is not [var address, var method])
+            return "Kullanım: /endpoint <url> <metot>";
+
         try
         {
             if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
