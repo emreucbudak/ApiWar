@@ -3,11 +3,12 @@ using ApiWar.Application.Exceptions;
 using ApiWar.Application.Helpers;
 using ApiWar.Application.Reporting;
 using ApiWar.Application.Testing.Facades;
+using ApiWar.Application.Testing.Services;
 using Microsoft.Playwright;
 
 namespace ApiWar.Infrastructure.Testing.Facades;
 
-public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
+public sealed class WebTestFacade(ISqlInjectionUrlService sqlInjectionUrlService, IDocsWriter docsWriter) : ITestFacade
 {
     public async Task<string> ExecuteAsync(string command, string parameter)
     {
@@ -147,8 +148,12 @@ public sealed class WebTestFacade(IDocsWriter docsWriter) : ITestFacade
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
                 throw new InvalidUrlException(url);
 
+            var preparedUrl = sqlInjectionUrlService.CheckAndPrepare(url);
+
             using var playwright = await Playwright.CreateAsync();
             await using var browser = await playwright.Chromium.LaunchAsync();
+            var page = await browser.NewPageAsync();
+            await page.GotoAsync(preparedUrl);
 
             var dtoString = SqlInjectionUrlResponseDtoHelper.PrepareString(new SqlInjectionUrlResponseDto());
             return await docsWriter.WriteReport(dtoString);

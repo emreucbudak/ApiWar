@@ -19,6 +19,7 @@ services.AddSingleton<ICommandRouter, CommandRouter>();
 services.AddSingleton<IConsoleCommandDispatcher, ConsoleCommandDispatcher>();
 services.AddSingleton<IProxyCommandService, ProxyCommandService>();
 services.AddSingleton<ILoadCheckService, LoadCheckService>();
+services.AddSingleton<ISqlInjectionUrlService, SqlInjectionUrlService>();
 services.AddSingleton<IDocsWriter, DocsWriter>();
 services.AddTransient<ApiTestFacade>();
 services.AddTransient<WebTestFacade>();
