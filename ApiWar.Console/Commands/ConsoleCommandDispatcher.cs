@@ -56,22 +56,22 @@ public sealed class ConsoleCommandDispatcher : IConsoleCommandDispatcher
 
             API testleri
 
-            /api endpoint <url> <metot>            Örnek: /api endpoint https://example.com GET
-            /api authentication <giriş-url> <yetki-url>
-            /api load <url> <istek-sayısı>
-            /api rate limit <url> <istemci-sayısı>
+            /endpoint <url> <metot>  Örnek: /endpoint https://example.com GET
+            /authentication <giriş-url> <yetki-url>
+            /load <url> <istek-sayısı>
+            /ratelimit <url> <istemci-sayısı>
 
             Web testleri
 
-            /web login <url>
-            /web input <url>
-            /web session
-            /web logout
-            /web sql injection url <url>
-            /web sql injection form <url>
+            /login <url>
+            /input <url>
+            /session
+            /logout
+            /sqlurl <url>
+            /sqlform <url>
 
-            Komut ile seçenek arasına bir boşluk koyun.
-            Örneğin, girdi testini çalıştırmak için /web input https://example.com yazın.
+            Komut ile parametreler arasına bir boşluk koyun.
+            Örneğin, girdi testini çalıştırmak için /input https://example.com yazın.
             """;
     }
 

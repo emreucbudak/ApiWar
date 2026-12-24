@@ -17,8 +17,16 @@ public sealed class CommandRouter(
         ["dosyayolu"] = "console",
         ["proxyyukle"] = "proxyyukle",
         ["proxytemizle"] = "proxytemizle",
-        ["api"] = "api",
-        ["web"] = "web",
+        ["endpoint"] = "api",
+        ["authentication"] = "api",
+        ["load"] = "api",
+        ["ratelimit"] = "api",
+        ["login"] = "web",
+        ["input"] = "web",
+        ["session"] = "web",
+        ["logout"] = "web",
+        ["sqlurl"] = "web",
+        ["sqlform"] = "web",
     };
 
     public async Task<string> RouteAsync(string input)
