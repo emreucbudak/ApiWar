@@ -70,6 +70,13 @@ public sealed class ConsoleCommandDispatcher : IConsoleCommandDispatcher
             /sqlurl <url>
             /sqlform <url>
 
+            JWT oturumu
+
+            /login ve /authentication için test hesabının JSON verisini APIWAR_LOGIN_JSON ile tanımlayın.
+            Giriş adresi APIWAR_LOGIN_URL, korumalı kaynak adresi APIWAR_SESSION_URL ile eşleşmelidir.
+            /login için ayrıca aynı uygulamanın POST çıkış adresini APIWAR_LOGOUT_URL ile tanımlayın.
+            /session ve /logout son başarılı /login oturumunu kullanır.
+
             Komut ile parametreler arasına bir boşluk koyun.
             Örneğin, girdi testini çalıştırmak için /input https://example.com #email ali@example.com yazın.
             """;
