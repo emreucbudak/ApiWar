@@ -14,7 +14,7 @@ public static class SessionResponseDtoHelper
             {title}
             Oturum aktif mi? {(dto.IsSessionActive ? "Evet" : "Hayır")}
             Oturumun süresi doldu mu? {dto.IsSessionExpired switch { true => "Evet", false => "Hayır", null => "Değerlendirilmedi" }}
-            Sayfa geçişi başarılı mı? {(dto.IsNavigationSuccessful ? "Evet" : "Hayır")}
+            Korumalı kaynağa erişildi mi? {(dto.IsNavigationSuccessful ? "Evet" : "Hayır")}
             Oturum başlangıcı: {dto.SessionStartTime?.ToString("dd.MM.yyyy HH:mm:ss zzz") ?? "Belirtilmedi"}
             Oturum süresi: {dto.SessionDuration?.ToString("c") ?? "Ölçülmedi"}
             """;

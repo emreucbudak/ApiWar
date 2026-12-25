@@ -1,9 +1,11 @@
+using ApiWar.Application.Contexts;
 using ApiWar.Application.Dtos;
 using ApiWar.Application.Exceptions;
 using ApiWar.Application.Helpers;
 using ApiWar.Application.Reporting;
 using ApiWar.Application.Testing.Facades;
 using ApiWar.Application.Testing.Services;
+using ApiWar.Infrastructure.Testing.Services;
 using Microsoft.Playwright;
 
 namespace ApiWar.Infrastructure.Testing.Facades;
@@ -33,20 +35,28 @@ public sealed class WebTestFacade(ISqlInjectionUrlService sqlInjectionUrlService
 
         try
         {
-            if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
-                throw new InvalidUrlException(address);
-
-            using var playwright = await Playwright.CreateAsync();
-            await using var browser = await playwright.Chromium.LaunchAsync();
-            var page = await browser.NewPageAsync();
-            await page.GotoAsync(address);
-
-            var dtoString = LoginResponseDtoHelper.PrepareString(new LoginResponseDto());
-            return await docsWriter.WriteReport(dtoString);
+            WebContext.Current = null;
+            var (report, session) = await JwtSession.AuthenticateAsync(address);
+            WebContext.Current = session;
+            var dto = new LoginResponseDto
+            {
+                Address = report.AuthenticationEndpoint,
+                IsPageLoaded = report.AuthenticationStatusCode > 0,
+                IsLoginSuccessful = session is not null,
+                ResponseTimeMs = report.ResponseTimeMs,
+                ErrorMessage = report switch
+                {
+                    { AuthenticationStatusCode: < 200 or >= 300 } => $"Giriş isteği HTTP {report.AuthenticationStatusCode} döndürdü.",
+                    { AuthorizationStatusCode: null } => "Geçerli ve süresi dolmamış bir JWT alınamadı.",
+                    { IsAuthorized: true } => null,
+                    _ => $"Oturum doğrulanamadı (HTTP {report.AuthorizationStatusCode})."
+                }
+            };
+            return await docsWriter.WriteReport(LoginResponseDtoHelper.PrepareString(dto));
         }
         catch (Exception ex)
         {
-            return $"Bir hatayla karşılaştık. Hata mesajı: {ex.Message}";
+            return JwtSession.DescribeError(ex);
         }
     }
 
@@ -105,17 +115,20 @@ public sealed class WebTestFacade(ISqlInjectionUrlService sqlInjectionUrlService
         if (args.Length > 0)
             return "Kullanım: /session";
 
+        if (WebContext.Current is not { } session)
+            return "Oturum bulunamadı. Önce /login ile giriş yapın.";
+
         try
         {
-            using var playwright = await Playwright.CreateAsync();
-            await using var browser = await playwright.Chromium.LaunchAsync();
+            var dto = await session.CheckAsync();
+            if (!dto.IsSessionActive)
+                WebContext.Current = null;
 
-            var dtoString = SessionResponseDtoHelper.PrepareString(new SessionResponseDto());
-            return await docsWriter.WriteReport(dtoString);
+            return await docsWriter.WriteReport(SessionResponseDtoHelper.PrepareString(dto));
         }
         catch (Exception ex)
         {
-            return $"Bir hatayla karşılaştık. Hata mesajı: {ex.Message}";
+            return JwtSession.DescribeError(ex);
         }
     }
 
@@ -124,17 +137,21 @@ public sealed class WebTestFacade(ISqlInjectionUrlService sqlInjectionUrlService
         if (args.Length > 0)
             return "Kullanım: /logout";
 
+        if (WebContext.Current is not { } session)
+            return "Sonlandırılacak oturum bulunamadı.";
+
         try
         {
-            using var playwright = await Playwright.CreateAsync();
-            await using var browser = await playwright.Chromium.LaunchAsync();
-
-            var dtoString = LogoutResponseDtoHelper.PrepareString(new LogoutResponseDto());
-            return await docsWriter.WriteReport(dtoString);
+            var dto = await session.LogoutAsync();
+            return await docsWriter.WriteReport(LogoutResponseDtoHelper.PrepareString(dto));
         }
         catch (Exception ex)
         {
-            return $"Bir hatayla karşılaştık. Hata mesajı: {ex.Message}";
+            return JwtSession.DescribeError(ex);
+        }
+        finally
+        {
+            WebContext.Current = null;
         }
     }
 

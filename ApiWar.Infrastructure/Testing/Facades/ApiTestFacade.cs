@@ -8,6 +8,7 @@ using ApiWar.Application.Proxy;
 using ApiWar.Application.Reporting;
 using ApiWar.Application.Testing.Facades;
 using ApiWar.Application.Testing.Services;
+using ApiWar.Infrastructure.Testing.Services;
 
 namespace ApiWar.Infrastructure.Testing.Facades;
 
@@ -41,27 +42,14 @@ public sealed class ApiTestFacade(
 
         try
         {
-            if (!Uri.TryCreate(authenticationEndpoint, UriKind.Absolute, out var authenticationUri) || authenticationUri.Scheme is not ("http" or "https"))
-                throw new InvalidUrlException(authenticationEndpoint);
-
-            if (!Uri.TryCreate(authorizationTestEndpoint, UriKind.Absolute, out var authorizationUri) || authorizationUri.Scheme is not ("http" or "https"))
-                throw new InvalidUrlException(authorizationTestEndpoint);
-
-            using var client = new HttpClient { Timeout = RequestTimeout };
-            using var request = new HttpRequestMessage(HttpMethod.Post, authenticationEndpoint);
-
-            if (authenticationParameters is not null)
-                request.Content = JsonContent.Create(authenticationParameters);
-
-            using var response = await SendAsync(client, request);
-
-            var dtoString = AuthenticationAndAuthorizationResponseDtoHelper.PrepareString(
-                new AuthenticationAndAuthorizationResponseDto());
-            return await docsWriter.WriteReport(dtoString);
+            var (report, _) = await JwtSession.AuthenticateAsync(
+                authenticationEndpoint, authorizationTestEndpoint, authenticationParameters);
+            var text = AuthenticationAndAuthorizationResponseDtoHelper.PrepareString(report);
+            return await docsWriter.WriteReport(text);
         }
         catch (Exception ex)
         {
-            return $"Bir hatayla karşılaştık. Hata mesajı: {ex.Message}";
+            return JwtSession.DescribeError(ex);
         }
     }
 
