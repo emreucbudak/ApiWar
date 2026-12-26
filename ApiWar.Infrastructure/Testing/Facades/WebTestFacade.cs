@@ -35,14 +35,13 @@ public sealed class WebTestFacade(ISqlInjectionUrlService sqlInjectionUrlService
 
         try
         {
-            WebContext.Current = null;
-            var (report, session) = await JwtSession.AuthenticateAsync(address);
-            WebContext.Current = session;
+            WebContext.Token = null;
+            var report = await JwtSession.AuthenticateAsync(address);
             var dto = new LoginResponseDto
             {
                 Address = report.AuthenticationEndpoint,
                 IsPageLoaded = report.AuthenticationStatusCode > 0,
-                IsLoginSuccessful = session is not null,
+                IsLoginSuccessful = WebContext.Token is not null,
                 ResponseTimeMs = report.ResponseTimeMs,
                 ErrorMessage = report switch
                 {
@@ -115,14 +114,14 @@ public sealed class WebTestFacade(ISqlInjectionUrlService sqlInjectionUrlService
         if (args.Length > 0)
             return "Kullanım: /session";
 
-        if (WebContext.Current is not { } session)
-            return "Oturum bulunamadı. Önce /login ile giriş yapın.";
-
         try
         {
-            var dto = await session.CheckAsync();
-            if (!dto.IsSessionActive)
-                WebContext.Current = null;
+            if (WebContext.Token is not { } token || JwtSession.Find(token) is not { } session)
+                return "Oturum bulunamadı. Önce /login ile giriş yapın.";
+
+            var dto = await session.CheckAsync(token);
+            if (!dto.IsSessionActive && ReferenceEquals(WebContext.Token, token))
+                WebContext.Token = null;
 
             return await docsWriter.WriteReport(SessionResponseDtoHelper.PrepareString(dto));
         }
@@ -137,21 +136,19 @@ public sealed class WebTestFacade(ISqlInjectionUrlService sqlInjectionUrlService
         if (args.Length > 0)
             return "Kullanım: /logout";
 
-        if (WebContext.Current is not { } session)
-            return "Sonlandırılacak oturum bulunamadı.";
-
         try
         {
-            var dto = await session.LogoutAsync();
+            if (WebContext.Token is not { } token || JwtSession.Find(token) is not { } session)
+                return "Sonlandırılacak oturum bulunamadı.";
+
+            WebContext.Token = null;
+            var dto = await session.LogoutAsync(token);
+
             return await docsWriter.WriteReport(LogoutResponseDtoHelper.PrepareString(dto));
         }
         catch (Exception ex)
         {
             return JwtSession.DescribeError(ex);
-        }
-        finally
-        {
-            WebContext.Current = null;
         }
     }
 
