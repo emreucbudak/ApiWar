@@ -23,13 +23,9 @@ internal sealed class JwtSession : IWebSession
         UseCookies = false
     }) { Timeout = TimeSpan.FromSeconds(50) };
 
-    private readonly Uri _loginUri;
     private readonly DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
 
-    private JwtSession(Uri loginUri)
-    {
-        _loginUri = loginUri;
-    }
+    private JwtSession() { }
 
     public static IWebSession? Find(JwtToken token) =>
         Sessions.TryGetValue(token, out var session) ? session : null;
@@ -61,7 +57,6 @@ internal sealed class JwtSession : IWebSession
         if (token is null || expiresAt <= DateTimeOffset.UtcNow)
             return report;
 
-        // The protected resource validates the JWT. Decoding claims alone cannot establish a session.
         var status = await CheckAccessAsync(resource, token);
         var allowed = IsSuccessful(status);
         report = report with
@@ -75,7 +70,7 @@ internal sealed class JwtSession : IWebSession
         if (allowed && logout is not null)
         {
             var jwt = new JwtToken(token, expiresAt);
-            Sessions.Add(jwt, new JwtSession(login));
+            Sessions.Add(jwt, new JwtSession());
             WebContext.Token = jwt;
         }
 
@@ -85,9 +80,13 @@ internal sealed class JwtSession : IWebSession
     public async Task<SessionResponseDto> CheckAsync(JwtToken token)
     {
         var expired = token.ExpiresAt <= DateTimeOffset.UtcNow;
-        var status = expired
-            ? HttpStatusCode.Unauthorized
-            : await CheckAccessAsync(ReadEndpoint("APIWAR_SESSION_URL", _loginUri), token.Value);
+        var status = HttpStatusCode.Unauthorized;
+        if (!expired)
+        {
+            var login = ReadEndpoint("APIWAR_LOGIN_URL");
+            status = await CheckAccessAsync(ReadEndpoint("APIWAR_SESSION_URL", login), token.Value);
+        }
+
         return new SessionResponseDto
         {
             IsSessionActive = status != HttpStatusCode.Unauthorized,
@@ -101,18 +100,18 @@ internal sealed class JwtSession : IWebSession
     public async Task<LogoutResponseDto> LogoutAsync(JwtToken token)
     {
         var start = Stopwatch.GetTimestamp();
-        var status = await SendBearerAsync(HttpMethod.Post, ReadEndpoint("APIWAR_LOGOUT_URL", _loginUri), token.Value);
+        var login = ReadEndpoint("APIWAR_LOGIN_URL");
+        var status = await SendBearerAsync(HttpMethod.Post, ReadEndpoint("APIWAR_LOGOUT_URL", login), token.Value);
         bool? terminated = null;
         if (IsSuccessful(status) && !(token.ExpiresAt <= DateTimeOffset.UtcNow))
         {
             try
             {
-                var check = await SendBearerAsync(HttpMethod.Get, ReadEndpoint("APIWAR_SESSION_URL", _loginUri), token.Value);
+                var check = await SendBearerAsync(HttpMethod.Get, ReadEndpoint("APIWAR_SESSION_URL", login), token.Value);
                 terminated = check == HttpStatusCode.Unauthorized ? true : IsSuccessful(check) ? false : null;
             }
             catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
             {
-                // Logout succeeded, but the server's revocation status is unknown.
                 terminated = null;
             }
         }
