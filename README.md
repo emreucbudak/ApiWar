@@ -19,11 +19,11 @@
 
 ApiWar is a .NET 10 console application for testing APIs and web applications that you own or are allowed to test. You type slash commands at an interactive prompt. Help texts and messages are in Turkish. Reports appear in the console by default. Set a [report path](#session-report-folder) with `/dosyayolu` to also save each report as a new TXT file for the rest of the session.
 
-The project is in early development. **Five of the ten test categories populate their reports.** Endpoint, Load, Rate Limit, and Input report observations or measurements. SQL Injection URL reports a preliminary assessment that cannot confirm or rule out a vulnerability.
+**Nine of the ten categories can produce reports with results.** Only SQL Injection Form still returns a placeholder. SQL Injection URL provides a preliminary assessment that cannot confirm or rule out a vulnerability. The project is in early development.
 
 ## Project status
 
-ApiWar recognizes **10 test categories**: four API tests and six Web tests.
+ApiWar recognizes **10 test categories** across four API commands and six Web commands.
 
 | Current behavior | Report content | Categories |
 |---|---|---|
@@ -31,14 +31,16 @@ ApiWar recognizes **10 test categories**: four API tests and six Web tests.
 | Sends the given number of GET requests at the same time and measures success and response times | Formatted Turkish load report | Load |
 | Sends the given number of GET requests at the same time and checks for throttling | Formatted Turkish rate limit report | Rate Limit |
 | Fills form fields in headless Chromium, submits the form, and checks the page | Formatted Turkish input report | Input |
-| Sends an HTTP POST without evaluating the response | Empty-result report | Authentication and Authorization |
+| Evaluates the login response and the configured application's access decision | Authentication and authorization outcomes, HTTP status codes, and timing | Authentication and Authorization |
 | Produces a preliminary assessment | Test name, completion status, and assessment message | SQL Injection URL |
-| Opens headless Chromium and navigates to the supplied address | Empty-result report | Login |
-| Starts and closes headless Chromium without opening a page | Empty-result report | Session, Logout, SQL Injection Form |
+| Starts an in-memory JWT session after access is confirmed | Login response, outcome, timing, and any error message | Login |
+| Checks the current session | Activity, expiry, access, start time, and duration | Session |
+| Clears the local session and requests sign-out | Sign-out outcome, session termination status, and timing | Logout |
+| Starts and closes Chromium without collecting results | Placeholder report | SQL Injection Form |
 
 - **Each test prints its report to the console** and saves the same text to a new TXT file in the [session report folder](#session-report-folder), if one is set.
 - **Test errors return you to the prompt.** If an exception stops a test before it produces a report, ApiWar prints the error in the console. [Endpoint reports](#endpoint-response) include HTTP 4xx and 5xx responses.
-- **An empty-result report** has the test's Turkish title and the line `Henüz sonuç verisi yok.` It is written until the test collects data.
+- **The SQL Injection Form placeholder** contains the Turkish title and `Henüz sonuç verisi yok.`
 - **The repository has no automated tests and no CI pipeline yet.**
 
 ## Getting started
@@ -46,7 +48,7 @@ ApiWar recognizes **10 test categories**: four API tests and six Web tests.
 ### Prerequisites
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), Git, and an interactive terminal
-- PowerShell (`pwsh`) to install Chromium, if you plan to run Web tests
+- PowerShell (`pwsh`) for the optional Chromium installation used by browser-based commands
 
 ### Clone and build
 
@@ -59,7 +61,7 @@ dotnet build ApiWar.slnx --no-restore
 
 ### Install Chromium for Web tests
 
-All six Web commands launch Chromium. API commands, help, and the report files do not need it. The build places a Playwright script in the console output directory. From the repository root, run it to install the Chromium version that matches the Playwright package.
+Only Input, SQL Injection URL, and SQL Injection Form launch Chromium. The JWT commands use HTTP. The build places a Playwright script in the console output directory. From the repository root, run it to install the Chromium version that matches the Playwright package.
 
 ```powershell
 pwsh ./ApiWar.Console/bin/Debug/net10.0/playwright.ps1 install chromium
@@ -161,21 +163,33 @@ Each test has its own command. If the arguments are missing or do not match the 
 
 ### API testing
 
-[`ApiTestFacade`](ApiWar.Infrastructure/Testing/Facades/ApiTestFacade.cs) handles four categories. **All four send real HTTP requests.** Only Authentication and Authorization does not evaluate the response yet.
+[`ApiTestFacade`](ApiWar.Infrastructure/Testing/Facades/ApiTestFacade.cs) handles four categories. All four use HTTP and report the results they receive.
 
 | Category | Command | Current behavior |
 |---|---|---|
 | **Endpoint** | `/endpoint <url> <method>` | **Implemented.** Sends the request, measures the response, and writes a formatted report. |
-| **Authentication and Authorization** | `/authentication <authentication-url> <authorization-url>` | Requires both URLs. Sends a POST to the first URL only. The response and access permissions are not checked. Writes an empty-result report. |
+| **Authentication and Authorization** | `/authentication <authentication-url> <authorization-url>` | Reports authentication and access separately for the configured application. Leaves the current Web session unchanged. See [JWT reports](#jwt-reports). |
 | **Load** | `/load <url> <request-count>` | Requires a URL and a positive integer. **Implemented.** Sends that many GET requests at the same time, through the [proxy list](#proxy-list) if one is loaded, and waits for all of them. Writes a formatted report. |
 | **Rate Limit** | `/ratelimit <url> <client-count>` | Requires a URL and a positive integer. **Implemented.** Sends one GET request per client at the same time and waits for all of them. Writes a formatted report. |
 
-- `<url>` must be an absolute `http` or `https` URL, such as `http://localhost:5000/health`.
-- Every URL is checked before any request is sent. An invalid one, such as `localhost:5000` or `abc`, returns `Bir hatayla karşılaştık. Hata mesajı: Geçersiz URL: '<url>'. Adres http:// veya https:// ile başlayan tam bir adres olmalıdır.`
+- Endpoint, Load, and Rate Limit require absolute `http` or `https` URLs. The JWT commands also check that addresses match the configured application.
 - `<method>` is any HTTP method name, such as `GET`, `POST`, or `DELETE`. A malformed one, such as `GE@T`, returns `Geçersiz HTTP metodu: 'GE@T'. Örnek: GET, POST`.
 - Load and Rate Limit have no upper limit on the number of requests. A request that gets no response, for example because of a connection error, a timeout, or a broken proxy, does not stop the test. Load counts it as failed, and both tests leave it out of the response times. The report does not show the reason.
-- Each command creates one `HttpClient` with a 50-second timeout. Load and Rate Limit share it across all their requests, but each Load request that goes through a proxy gets its own `HttpClient` with the same timeout. If the target does not answer in time, Endpoint and Authentication return `Site istenen sürede cevap vermedi: <url>`. There is no custom header.
-- The Endpoint and Authentication methods accept an optional `Dictionary<string, string>` in C# and send it as a JSON body. The console passes none, so console requests have no body.
+- The HTTP timeout is 50 seconds. The JWT commands share an HTTP client. Endpoint, Load, and Rate Limit create a client per command, with separate clients for proxied Load requests.
+- The console sends no body for Endpoint. The C# method accepts an optional dictionary for a JSON body. Authentication uses the configured test account when the caller supplies no dictionary.
+
+#### JWT reports
+
+Authentication and Authorization, Login, Session, and Logout share [`JwtSession`](ApiWar.Infrastructure/Testing/Services/JwtSession.cs). They use the configured application's HTTP responses to assess access. Reading a JWT alone does not establish a session.
+
+| Report | How to read the result |
+|---|---|
+| Authentication and Authorization | The two HTTP status fields distinguish the login response from the access decision. `Değerlendirilmedi` means no conclusive authorization result was available. |
+| Login | A response from the login service and a successful sign-in are separate fields. A new login clears the previous local session first. |
+| Session | Activity, expiry, and access are separate fields. Expiry is unknown when the token has no expiry claim. Duration is measured from the start of the local session. |
+| Logout | A successful sign-out response alone cannot confirm server-side termination. The report shows `Değerlendirilmedi` when termination is unknown. |
+
+The JWT reports omit the token value and login credentials. Configuration errors and missing sessions produce console messages without a report file.
 
 #### Endpoint response
 
@@ -214,18 +228,18 @@ Each test has its own command. If the arguments are missing or do not match the 
 
 ### Web testing
 
-[`WebTestFacade`](ApiWar.Infrastructure/Testing/Facades/WebTestFacade.cs) handles six categories. Each command starts its own headless Chromium instance through Playwright and closes it when the command returns. Commands do not share a browser or a session. [`WebContext`](ApiWar.Application/Contexts/WebContext.cs) is reserved for shared browser state and is currently empty.
+[`WebTestFacade`](ApiWar.Infrastructure/Testing/Facades/WebTestFacade.cs) handles six categories. Login, Session, and Logout share one in-memory JWT through [`WebContext`](ApiWar.Application/Contexts/WebContext.cs). Input and the two SQL Injection categories each use a separate Chromium instance. Browser state is discarded when the command ends.
 
 | Category | Command | Current behavior |
 |---|---|---|
-| **Login** | `/login <url>` | Opens the address in a new page. No sign-in occurs. |
+| **Login** | `/login <url>` | Reports the login outcome and stores a JWT in memory if access is confirmed. |
 | **Input** | `/input <url> <selector> <value> [--button <selector>]` | **Implemented.** Fills one or more fields, submits the form once, and checks the resulting page. Writes a formatted report. |
-| **Session** | `/session` | Starts and closes Chromium. No session checks run. |
-| **Logout** | `/logout` | Starts and closes Chromium. No sign-out occurs. |
+| **Session** | `/session` | Reports session status and duration. Clears the local token if the session is inactive. |
+| **Logout** | `/logout` | Clears the local token before requesting sign-out. Reports sign-out and session termination separately. |
 | **SQL Injection URL** | `/sqlurl <url>` | **Experimental.** Reports whether the check completed and displays a [preliminary assessment](#sql-injection-url-report). |
 | **SQL Injection Form** | `/sqlform <url>` | Accepts a URL. Starts and closes Chromium without opening the URL. |
 
-Input and SQL Injection URL populate their reports. Login, Session, Logout, and SQL Injection Form still return empty-result reports. Web commands that accept a URL validate it before launching Chromium.
+Session and Logout take no URL arguments in the current version. Their addresses still come from application configuration. Both require a session established by Login. See [JWT reports](#jwt-reports) for the meaning of each result.
 
 #### Input response
 
@@ -268,18 +282,18 @@ The [report helper](ApiWar.Application/Helpers/SqlInjectionUrlResponseDtoHelper.
 
 ## Reporting
 
-Every test follows the same path:
+Reports follow four steps.
 
-1. The facade creates the test's response DTO from [`ApiWar.Application/Dtos`](ApiWar.Application/Dtos) and fills in any available results.
+1. The facade builds or receives a response DTO from [`ApiWar.Application/Dtos`](ApiWar.Application/Dtos) containing the available results.
 2. The matching static helper in [`ApiWar.Application/Helpers`](ApiWar.Application/Helpers), such as [`EndpointResponseDtoHelper`](ApiWar.Application/Helpers/EndpointResponseDtoHelper.cs), turns the DTO into text with `PrepareString`.
 3. [`DocsWriter`](ApiWar.Infrastructure/Reporting/DocsWriter.cs) returns the report text unchanged when [`ConsoleContext.FilePath`](ApiWar.Application/Contexts/ConsoleContext.cs) is unset. If a path is set, it also saves the report to a new TXT file. If writing fails, it returns the report with a warning.
 4. The test method returns the text from `DocsWriter`. `ExecuteAsync` passes it to `CommandRouter`, and the prompt loop prints it.
 
 Endpoint treats HTTP 4xx and 5xx responses as results. For example, a 404 appears in the report with `İstek başarılı mı? Hayır`. The same report is saved when a report path is set.
 
-If an exception stops a test before it produces a report, the console displays `Bir hatayla karşılaştık. Hata mesajı: <exception message>` and no report file is created. Load and Rate Limit can still produce a report when individual requests go unanswered.
+If an exception stops a command before it produces a report, the console displays an error and no report file is created. Load and Rate Limit can still produce a report when individual requests go unanswered.
 
-Each of the 10 categories has a response DTO and a helper that formats the report in Turkish. Five categories still pass an empty DTO and display just the title and `Henüz sonuç verisi yok.` See [Project status](#project-status) for the breakdown.
+Each of the 10 categories has a response DTO and a helper that formats the report in Turkish. Only SQL Injection Form still passes an empty DTO to its helper. See [Project status](#project-status) for the breakdown.
 
 Reports are plain text. **Response bodies and the values typed into form fields are written unmasked.** Treat report files as sensitive if they contain passwords, tokens, or personal data.
 
@@ -287,10 +301,10 @@ Planned formats include JSON, Markdown, HTML, and SARIF. Each finding should ide
 
 ## Known limitations
 
-- Errors are shown only as the exception message. An unreachable host, a DNS failure, or a missing Chromium installation produces an error line with no further detail. Load and Rate Limit write a report instead, without the reason for each unanswered request.
+- JWT commands use specific messages for configuration errors, timeouts, and connection failures. Other commands may show only an exception message. Load and Rate Limit omit the reason for each unanswered request.
 - The console prints only text. There is no colored or tabular result view yet.
 - HTTP requests time out after 50 seconds. Browser pages use default Playwright settings. Timeouts, headers, and credentials cannot be configured from the console. Only Load can use proxies.
-- The report path and the proxy list are not persisted between runs.
+- The report path, proxy list, and current JWT are held in memory only. Closing the console discards them.
 
 ## Architecture
 
@@ -307,10 +321,15 @@ flowchart TD
     Rotator["ProxyRotatorService"] -->|Reads| ProxyCtx
     Factory -->|Func delegate| Api["ApiTestFacade"]
     Factory -->|Func delegate| Web["WebTestFacade"]
-    Api -->|All four commands| Http["HttpClient"]
+    Api -->|Endpoint, Load, Rate Limit| Http["HttpClient"]
+    Api -->|Authentication and Authorization| Jwt["JwtSession"]
+    Web -->|Login, Session, Logout| Jwt
+    Jwt --> Http
+    Jwt -->|Stores token| WebCtx["WebContext"]
+    Web -->|Reads or clears token| WebCtx
     Api -->|Load, Rate Limit| Load["LoadCheckService"]
     Api -->|Load| Rotator
-    Web -->|All six commands| Chromium["Playwright Chromium"]
+    Web -->|Input, SQL Injection URL and Form| Chromium["Playwright Chromium"]
     Web -->|SQL Injection URL| SqlUrl["SqlInjectionUrlService"]
     Api -->|DTO| Helpers["ResponseDto helpers"]
     Web -->|DTO| Helpers
@@ -336,13 +355,21 @@ flowchart TD
 - [`LoadCheckService`](ApiWar.Infrastructure/Testing/Services/LoadCheckService.cs) implements `ILoadCheckService.CreateControls(int count)` by allocating a `Task<RequestResult>[]` array of the requested length. `ApiTestFacade` starts the requests and collects their results.
 - [`SqlInjectionUrlService`](ApiWar.Infrastructure/Testing/Services/SqlInjectionUrlService.cs) handles URL validation and preparation through `ISqlInjectionUrlService.CheckAndPrepare`. `WebTestFacade` assembles the report data.
 
-Session state lives in static classes: [`ConsoleContext`](ApiWar.Application/Contexts/ConsoleContext.cs) holds the report path, [`ProxyContext`](ApiWar.Application/Contexts/ProxyContext.cs) holds the read-only proxy list, and `WebContext` is empty.
+Three static contexts hold state for the life of the console process.
+
+| Context | State |
+|---|---|
+| [`ConsoleContext`](ApiWar.Application/Contexts/ConsoleContext.cs) | Optional report path |
+| [`ProxyContext`](ApiWar.Application/Contexts/ProxyContext.cs) | Read-only proxy list |
+| [`WebContext`](ApiWar.Application/Contexts/WebContext.cs) | The current [`JwtToken`](ApiWar.Domain/Models/JwtToken.cs), or `null` when signed out |
+
+[`JwtSession`](ApiWar.Infrastructure/Testing/Services/JwtSession.cs) implements [`IWebSession`](ApiWar.Application/Testing/Services/IWebSession.cs) and associates the current token with its session. [`JwtTestException`](ApiWar.Application/Exceptions/JwtTestException.cs) carries JWT-specific errors to the console.
 
 ### Project responsibilities
 
 | Project | Depends on | Responsibility |
 |---|---|---|
-| **ApiWar.Domain** | — | Domain models, currently `Proxy` |
+| **ApiWar.Domain** | — | `Proxy` and `JwtToken` models |
 | **ApiWar.Application** | Domain | Contracts, response DTOs, report helpers, custom exceptions, and the static contexts |
 | **ApiWar.Infrastructure** | Application | Routing, test facades, the factory, HTTP and browser operations, list services, and the report writer |
 | **ApiWar.Console** | Application, Infrastructure | Dependency registration, the prompt loop, and console commands such as help and `/dosyayolu` |
@@ -386,6 +413,7 @@ ApiWar/
 │   ├── Exceptions/
 │   │   ├── InvalidHttpMethodException.cs
 │   │   ├── InvalidUrlException.cs
+│   │   ├── JwtTestException.cs
 │   │   ├── MissingQueryParameterException.cs
 │   │   └── RequestTimeoutException.cs
 │   ├── Helpers/
@@ -403,11 +431,13 @@ ApiWar/
 │   │   └── Services/
 │   │       ├── ILoadCheckService.cs
 │   │       ├── ISqlInjectionUrlService.cs
+│   │       ├── IWebSession.cs
 │   │       └── RequestResult.cs
 │   └── ApiWar.Application.csproj
 │
 ├── ApiWar.Domain/
 │   ├── Models/
+│   │   ├── JwtToken.cs
 │   │   └── Proxy.cs
 │   └── ApiWar.Domain.csproj
 │
@@ -426,6 +456,7 @@ ApiWar/
 │   │   ├── Factories/
 │   │   │   └── TestFacadeFactory.cs
 │   │   └── Services/
+│   │       ├── JwtSession.cs
 │   │       ├── LoadCheckService.cs
 │   │       └── SqlInjectionUrlService.cs
 │   └── ApiWar.Infrastructure.csproj
@@ -462,17 +493,17 @@ flowchart LR
 - [x] Resolve transient facades through a singleton factory and two delegates
 - [x] Load, clear, and rotate a proxy list in memory
 - [x] Send endpoint requests and build `EndpointResponseDto`
-- [x] Send the authentication POST request
+- [x] Report authentication and authorization outcomes separately
+- [x] Store the active JWT in memory and report Login, Session, and Logout results
 - [x] Allocate the task array in `LoadCheckService` and manage Load and Rate Limit requests in `ApiTestFacade`
 - [x] Measure the success rate and response times in Load
 - [x] Route Load requests through the proxy list
 - [x] Keep Load and Rate Limit running when a request gets no response
 - [x] Detect throttling and measure the average response time in Rate Limit
-- [x] Add Playwright and start Chromium in all six Web commands
-- [x] Navigate to the supplied address in Login, Input, and SQL Injection URL
+- [x] Use Playwright for the three browser-based Web commands
 - [x] Fill and submit forms in Input, and report field validity, the final address, and the page error
 - [x] Add a response DTO and a report helper for every test category
-- [x] Validate test URLs with `InvalidUrlException`
+- [x] Handle invalid URLs and JWT configuration errors with `InvalidUrlException` and `JwtTestException`
 - [x] Require a query parameter in SQL Injection URL with `MissingQueryParameterException`
 - [x] Report completion status and a preliminary assessment for SQL Injection URL
 - [x] Report malformed HTTP methods and timeouts with `InvalidHttpMethodException` and `RequestTimeoutException`
@@ -484,11 +515,10 @@ flowchart LR
 
 ### Remaining work
 
-- [ ] Populate the five remaining response DTOs for Authentication and Authorization, Login, Session, Logout, and SQL Injection Form
-- [ ] Evaluate authentication responses and expected authorization outcomes
-- [ ] Share browser state through `WebContext` and verify login, session, and logout behavior
+- [ ] Accept URL arguments for Session and Logout
+- [ ] Verify JWT report outcomes with automated tests
 - [ ] Validate the accuracy of SQL Injection URL assessments
-- [ ] Implement the SQL Injection Form check
+- [ ] Complete SQL Injection Form and replace its placeholder report
 - [ ] Route the other tests through the proxy list and support proxy credentials
 - [ ] Add reusable target configuration, request limits, and timeouts
 - [ ] Compare responses against a baseline
