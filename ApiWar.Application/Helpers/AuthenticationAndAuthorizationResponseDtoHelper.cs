@@ -16,9 +16,7 @@ public static class AuthenticationAndAuthorizationResponseDtoHelper
             Kimlik doğrulandı mı? {(dto.IsAuthenticated ? "Evet" : "Hayır")}
             Kimlik doğrulama HTTP durum kodu: {(dto.AuthenticationStatusCode > 0 ? dto.AuthenticationStatusCode.ToString() : "Alınmadı")}
             Yetkilendirme adresi: {(string.IsNullOrWhiteSpace(dto.AuthorizationEndpoint) ? "Belirtilmedi" : dto.AuthorizationEndpoint)}
-            Erişim izni verildi mi? {dto.IsAuthorized switch { true => "Evet", false => "Hayır", null => "Değerlendirilmedi" }}
-            Yetkilendirme HTTP durum kodu: {dto.AuthorizationStatusCode?.ToString() ?? "Alınmadı"}
-            Yanıt süresi: {dto.ResponseTimeMs:F2} ms
+            Erişim izni verildi mi? {dto.IsAuthorized switch { true => "Evet", false => "Hayır"}}
             """;
 
         return dtoString;

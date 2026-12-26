@@ -33,21 +33,17 @@ internal sealed class JwtSession : IWebSession
     public static async Task<AuthenticationAndAuthorizationResponseDto> AuthenticateAsync(
         string loginUrl, string? authorizationUrl = null, Dictionary<string, string>? parameters = null)
     {
-        var login = ReadEndpoint("APIWAR_LOGIN_URL");
-        var resource = ReadEndpoint("APIWAR_SESSION_URL", login);
-        var logout = authorizationUrl is null ? ReadEndpoint("APIWAR_LOGOUT_URL", login) : null;
-        if (!Matches(loginUrl, login) || (authorizationUrl is not null && !Matches(authorizationUrl, resource)))
-            throw new JwtTestException("Adresler yapılandırılmış giriş ve korumalı kaynak adresleriyle eşleşmelidir.");
 
-        parameters ??= ReadLoginParameters();
-        var start = Stopwatch.GetTimestamp();
+        if(parameters is null)
+        {
+            throw new MissedParameterException(); 
+        }
         using var response = await Client.PostAsJsonAsync(login, parameters);
         var report = new AuthenticationAndAuthorizationResponseDto
         {
-            AuthenticationEndpoint = login.AbsoluteUri,
-            AuthorizationEndpoint = resource.AbsoluteUri,
-            AuthenticationStatusCode = (int)response.StatusCode,
-            ResponseTimeMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds
+            AuthenticationEndpoint = loginUrl,
+            AuthorizationEndpoint = authorizationUrl ?? string.Empty,
+            AuthenticationStatusCode = (int)response.StatusCode
         };
 
         if (!response.IsSuccessStatusCode)
@@ -64,7 +60,6 @@ internal sealed class JwtSession : IWebSession
             IsAuthenticated = allowed || status == HttpStatusCode.Forbidden,
             IsAuthorized = allowed ? true : status == HttpStatusCode.Forbidden ? false : null,
             AuthorizationStatusCode = (int)status,
-            ResponseTimeMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds
         };
 
         if (allowed && logout is not null)
@@ -168,14 +163,6 @@ internal sealed class JwtSession : IWebSession
     private static bool Matches(string address, Uri configured) =>
         Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.AbsoluteUri == configured.AbsoluteUri;
 
-    private static Dictionary<string, string> ReadLoginParameters()
-    {
-        var json = Environment.GetEnvironmentVariable("APIWAR_LOGIN_JSON");
-        if (!string.IsNullOrWhiteSpace(json) && JsonSerializer.Deserialize<Dictionary<string, string>>(json) is { Count: > 0 } values)
-            return values;
-
-        throw new JwtTestException("Test hesabı için APIWAR_LOGIN_JSON tanımlayın.");
-    }
 
     private static async Task<(string? Token, DateTimeOffset? ExpiresAt)> ReadTokenAsync(HttpContent content)
     {
