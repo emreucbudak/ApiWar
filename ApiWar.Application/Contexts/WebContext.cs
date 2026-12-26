@@ -1,8 +1,8 @@
-using ApiWar.Application.Testing.Services;
+using ApiWar.Domain.Models;
 
 namespace ApiWar.Application.Contexts;
 
 public static class WebContext
 {
-    public static IWebSession? Current { get; set; }
+    public static JwtToken? Token { get; set; }
 }

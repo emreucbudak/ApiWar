@@ -42,7 +42,7 @@ public sealed class ApiTestFacade(
 
         try
         {
-            var (report, _) = await JwtSession.AuthenticateAsync(
+            var report = await JwtSession.AuthenticateAsync(
                 authenticationEndpoint, authorizationTestEndpoint, authenticationParameters);
             var text = AuthenticationAndAuthorizationResponseDtoHelper.PrepareString(report);
             return await docsWriter.WriteReport(text);
