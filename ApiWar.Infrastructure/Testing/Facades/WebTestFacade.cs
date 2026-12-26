@@ -42,7 +42,6 @@ public sealed class WebTestFacade(ISqlInjectionUrlService sqlInjectionUrlService
                 Address = report.AuthenticationEndpoint,
                 IsPageLoaded = report.AuthenticationStatusCode > 0,
                 IsLoginSuccessful = WebContext.Token is not null,
-                ResponseTimeMs = report.ResponseTimeMs,
                 ErrorMessage = report switch
                 {
                     { AuthenticationStatusCode: < 200 or >= 300 } => $"Giriş isteği HTTP {report.AuthenticationStatusCode} döndürdü.",

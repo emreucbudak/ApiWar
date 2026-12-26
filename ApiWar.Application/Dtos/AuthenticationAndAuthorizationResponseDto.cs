@@ -7,5 +7,5 @@ public sealed record AuthenticationAndAuthorizationResponseDto
     public bool IsAuthenticated { get; init; }
     public bool IsAuthorized { get; init; }
     public int AuthenticationStatusCode { get; init; }
-    public int AuthorizationStatusCode { get; init; }
+    public int? AuthorizationStatusCode { get; init; }
 }

@@ -5,6 +5,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ApiWar.Application.Contexts;
 using ApiWar.Application.Dtos;
 using ApiWar.Application.Exceptions;
@@ -31,14 +32,14 @@ internal sealed class JwtSession : IWebSession
         Sessions.TryGetValue(token, out var session) ? session : null;
 
     public static async Task<AuthenticationAndAuthorizationResponseDto> AuthenticateAsync(
-        string loginUrl, string? authorizationUrl = null, Dictionary<string, string>? parameters = null)
+        string loginUrl, string? authorizationUrl = null, string? jwtTokenAddress = null, Dictionary<string, string>? parameters = null)
     {
 
         if(parameters is null)
         {
             throw new MissedParameterException(); 
         }
-        using var response = await Client.PostAsJsonAsync(login, parameters);
+        using var response = await Client.PostAsJsonAsync(loginUrl, parameters);
         var report = new AuthenticationAndAuthorizationResponseDto
         {
             AuthenticationEndpoint = loginUrl,
@@ -48,12 +49,13 @@ internal sealed class JwtSession : IWebSession
 
         if (!response.IsSuccessStatusCode)
             return report;
+     
+        var token = await ReadTokenAsync(response, jwtTokenAddress!);
 
-        var (token, expiresAt) = await ReadTokenAsync(response.Content);
-        if (token is null || expiresAt <= DateTimeOffset.UtcNow)
+        if (token is null)
             return report;
 
-        var status = await CheckAccessAsync(resource, token);
+        var status = await CheckAccessAsync(authorizationUrl ?? string.Empty, token);
         var allowed = IsSuccessful(status);
         report = report with
         {
@@ -64,7 +66,7 @@ internal sealed class JwtSession : IWebSession
 
         if (allowed && logout is not null)
         {
-            var jwt = new JwtToken(token, expiresAt);
+            var jwt = new JwtToken(token);
             Sessions.Add(jwt, new JwtSession());
             WebContext.Token = jwt;
         }
@@ -130,9 +132,13 @@ internal sealed class JwtSession : IWebSession
         _ => "JWT oturum işlemi tamamlanamadı."
     };
 
-    private static async Task<HttpStatusCode> CheckAccessAsync(Uri uri, string token)
+    private static async Task<HttpStatusCode> CheckAccessAsync(string uri, string token)
     {
-        var status = await SendBearerAsync(HttpMethod.Get, uri, token);
+        if(!Uri.TryCreate(uri, UriKind.Absolute, out var endpoint) || endpoint.Scheme is not ("http" or "https"))
+            throw new InvalidUrlException(uri);
+        if(string.IsNullOrWhiteSpace(token))
+            throw new MissedTokenParameters();
+        var status = await SendBearerAsync(HttpMethod.Get, new Uri(uri), token);
         if (!IsSuccessful(status) && status is not (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden))
             throw new JwtTestException($"Oturum durumu değerlendirilemedi (HTTP {(int)status}).");
 
@@ -159,54 +165,15 @@ internal sealed class JwtSession : IWebSession
 
         return uri;
     }
+    private static async Task<string> ReadTokenAsync(HttpResponseMessage response,string jwtTokenAdress) {
+        var content = await response.Content.ReadAsStringAsync();
+        var token = await JsonSerializer.DeserializeAsync<JsonElement>(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(content)));
+        var accessToken = token.GetProperty(jwtTokenAdress).ToString();
 
+        return accessToken;
+    }
     private static bool Matches(string address, Uri configured) =>
         Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.AbsoluteUri == configured.AbsoluteUri;
 
 
-    private static async Task<(string? Token, DateTimeOffset? ExpiresAt)> ReadTokenAsync(HttpContent content)
-    {
-        try
-        {
-            using var body = await content.ReadFromJsonAsync<JsonDocument>();
-            if (body is null || body.RootElement.ValueKind != JsonValueKind.Object)
-                return default;
-
-            foreach (var key in new[] { "access_token", "accessToken", "token" })
-            {
-                if (!body.RootElement.TryGetProperty(key, out var value) || value.ValueKind != JsonValueKind.String)
-                    continue;
-
-                var token = value.GetString()!;
-                var parts = token.Split('.');
-                if (parts.Length != 3 || parts.Any(part => part.Length == 0 || !Base64Url.IsValid(part)))
-                    return default;
-
-                using var header = JsonDocument.Parse(Base64Url.DecodeFromChars(parts[0]));
-                if (header.RootElement.ValueKind != JsonValueKind.Object
-                    || !header.RootElement.TryGetProperty("alg", out var algorithm)
-                    || algorithm.ValueKind != JsonValueKind.String
-                    || string.IsNullOrWhiteSpace(algorithm.GetString())
-                    || string.Equals(algorithm.GetString(), "none", StringComparison.OrdinalIgnoreCase))
-                    return default;
-
-                using var claims = JsonDocument.Parse(Base64Url.DecodeFromChars(parts[1]));
-                if (claims.RootElement.ValueKind != JsonValueKind.Object)
-                    return default;
-
-                if (!claims.RootElement.TryGetProperty("exp", out var exp))
-                    return (token, null);
-                if (exp.ValueKind != JsonValueKind.Number || !exp.TryGetInt64(out var seconds))
-                    return default;
-
-                return (token, DateTimeOffset.FromUnixTimeSeconds(seconds));
-            }
-        }
-        catch (Exception ex) when (ex is JsonException or FormatException or ArgumentOutOfRangeException)
-        {
-            return default;
-        }
-
-        return default;
-    }
 }

@@ -33,17 +33,20 @@ public sealed class ApiTestFacade(
         };
     }
 
-    public async Task<string> AuthenticationAndAuthorizationAsync(
-        string[] args,
-        Dictionary<string, string>? authenticationParameters = null)
+    public async Task<string> AuthenticationAndAuthorizationAsync(string[] args)
     {
-        if (args is not [var authenticationEndpoint, var authorizationTestEndpoint])
-            return "Kullanım: /authentication <giriş-url> <yetki-url>";
+        if (args is not [var authenticationEndpoint, var authorizationTestEndpoint, var jwtTokenAddress, ..])
+            return "Kullanım: /authentication <giriş-url> <yetki-url> <jwt-token-response-key> authenticationparameters1= authenticaitonparameters1.value authenticationparameters2= authenticationparameters2.value";
 
         try
         {
+            var authenticationParameters = args
+                .Skip(3)
+                .Select(arg => arg.Split('='))
+                .Where(parts => parts.Length == 2)
+                .ToDictionary(parts => parts[0], parts => parts[1]);
             var report = await JwtSession.AuthenticateAsync(
-                authenticationEndpoint, authorizationTestEndpoint, authenticationParameters);
+                authenticationEndpoint, authorizationTestEndpoint, jwtTokenAddress,authenticationParameters);
             var text = AuthenticationAndAuthorizationResponseDtoHelper.PrepareString(report);
             return await docsWriter.WriteReport(text);
         }
